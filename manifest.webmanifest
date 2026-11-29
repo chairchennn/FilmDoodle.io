@@ -1,0 +1,17 @@
+{
+  "name": "FilmDoodle 底片塗鴉機",
+  "short_name": "FilmDoodle",
+  "description": "底片色調、相框、色鉛筆與版畫風的塗鴉、剪下形狀與紙膠帶，照片只在裝置上處理。",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4eedf",
+  "theme_color": "#f4eedf",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
