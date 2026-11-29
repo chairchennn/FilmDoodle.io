@@ -119,6 +119,17 @@ function lattice(seed, G = 64) {
 }
 const fbm = (nz) => (x, y) => nz(x, y) * 0.55 + nz(x * 2.1 + 17, y * 2.1 + 5) * 0.28 + nz(x * 4.3 + 3, y * 4.3 + 31) * 0.17;
 
+// 快取的貼圖轉成 ImageBitmap：createPattern 用 canvas 每次都要整張複製一份，ImageBitmap 不用（縮圖省很多）
+function frozen(c) {
+  try {
+    if (typeof OffscreenCanvas === 'undefined') return c;
+    const o = new OffscreenCanvas(c.width, c.height), g = o.getContext('2d');
+    g.drawImage(c, 0, 0);
+    const bm = o.transferToImageBitmap();
+    c.width = 0;
+    return bm;
+  } catch (e) { return c; }
+}
 const newCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = max(1, w); c.height = max(1, h); return c; };
 const texCache = new Map();
 // 貼圖都是「淺色／深色＋透明度」，疊在膠帶上（source-atop），所以和顏色無關、可以共用
@@ -195,8 +206,9 @@ function tex(name) {
     }
     g.putImageData(id, 0, 0);
   }
-  texCache.set(name, c);
-  return c;
+  const fc = frozen(c);
+  texCache.set(name, fc);
+  return fc;
 }
 // 在離屏畫布上（像素座標）把貼圖鋪滿
 function overlayTex(t, name, CW, CH, scale, alpha = 1, op = 'source-atop') {
@@ -450,7 +462,7 @@ function buildGeom(shape, lw, lh, mat, r, lace, thumb = false) {
   let endType = mat.end, chunk = 0.035, tiltL = (r() - 0.5) * 0.28, tiltR = (r() - 0.5) * 0.28;
   // sharp：尖折（窄、pw=1、旁邊一條 1px 亮線），用在揉皺、疊貼上層
   const randCrease = (n, amp, spread = 0.5, sharp = false) => {
-    if (thumb) n = Math.ceil(n / 2); // 縮圖：皺褶少一半
+    if (thumb >= 2) n = Math.ceil(n / 2); // 面板小縮圖：皺褶少一半
     if (mat.fab) sharp = false; // 布料的皺褶是軟的
     for (let i = 0; i < n; i++) {
       const cx = (r() - 0.5) * lw * 0.9, cy = (r() - 0.5) * lh * 0.6, ang = PI / 2 + (r() - 0.5) * PI * spread, L = lh * (0.7 + r() * 0.9);
@@ -590,8 +602,8 @@ function buildGeom(shape, lw, lh, mat, r, lace, thumb = false) {
 const LV = (() => { const v = [-0.45, -0.68, 0.58], m = hypot(...v); return v.map((x) => x / m); })();
 const HV = (() => { const v = [LV[0], LV[1], LV[2] + 1], m = hypot(...v); return v.map((x) => x / m); })();
 function lightCanvas(geom, mat, lh, CW, CH, k, seed, rough, thumb = false) {
-  const ds = thumb ? min(1, 130 / CW, 56 / CH) : min(1, 440 / CW, 180 / CH), GW = max(2, round(CW * ds)), GH = max(2, round(CH * ds));
-  const Hf = new Float32Array(GW * GH), HL = new Float32Array(GW * GH), nz = thumb ? lattice(seed * 13 + 5) : fbm(lattice(seed * 13 + 5)), ns = mat.ns * lh, na = mat.noise * lh * rough;
+  const ds = thumb >= 2 ? min(1, 84 / CW, 34 / CH) : thumb ? min(1, 120 / CW, 50 / CH) : min(1, 440 / CW, 180 / CH), GW = max(2, round(CW * ds)), GH = max(2, round(CH * ds));
+  const Hf = new Float32Array(GW * GH), HL = new Float32Array(GW * GH), nz = thumb ? lattice(seed * 13 + 5) : fbm(lattice(seed * 13 + 5)), ns = mat.ns * lh, na = thumb >= 2 && !mat.metal && !mat.pucker ? 0 : mat.noise * lh * rough; // 小縮圖：細皺紋看不到，省掉
   const wx = lattice(seed * 5 + 1, 32), wy = lattice(seed * 5 + 2, 32), ww = thumb ? 0 : lh * (mat.calm ? 0.03 : 0.07), wsc = lh * 0.5, ua = lh * 0.022 * rough; // 皺褶彎彎的、整條有大片的起伏
   const cr = geom.creases.map((c) => {
     const vx = c.x1 - c.x0, vy = c.y1 - c.y0, L2 = vx * vx + vy * vy || 1, L = sqrt(L2);
@@ -625,7 +637,7 @@ function lightCanvas(geom, mat, lh, CW, CH, k, seed, rough, thumb = false) {
     const i = gy * GW + gx;
     const dx = (Hf[gy * GW + min(GW - 1, gx + 1)] - Hf[gy * GW + max(0, gx - 1)]) / (2 * toL);
     const dy = (Hf[min(GH - 1, gy + 1) * GW + gx] - Hf[max(0, gy - 1) * GW + gx]) / (2 * toL);
-    const m = hypot(dx, dy, 1), nx = -dx / m, ny = -dy / m, nzv = 1 / m;
+    const m = sqrt(dx * dx + dy * dy + 1), nx = -dx / m, ny = -dy / m, nzv = 1 / m;
     const nl = nx * LV[0] + ny * LV[1] + nzv * LV[2];
     let v = (nl - LV[2]) * mat.kd;
     if (mat.ks) v += max(0, pow(max(0, nx * HV[0] + ny * HV[1] + nzv * HV[2]), mat.sh) - spec0) * mat.ks * 3;
@@ -644,7 +656,39 @@ function lightCanvas(geom, mat, lh, CW, CH, k, seed, rough, thumb = false) {
 // =====================================================================
 // ---------- 布料織紋（參考圖 35、36）：直接在像素畫布上畫一根根的線，實際大小也看得到織紋 ----------
 // p＝一條線的間距（像素），至少約 2.5px；source-atop 只畫在布上；紗布、粗麻布在線與線之間挖出透光的孔
-function drawFabric(t, fab, CW, CH, lhPx, r, ts) {
+// 縮圖（tile=true）：織紋先畫在一張 256×256 的透明圖上快取起來（每種布、每種線距一張），之後只要鋪上去
+// → 縮圖不必每次畫幾千條線。top：疊在布上的線；holes：要挖掉的孔（透明度）
+const fabCache = new Map();
+function fabricTile(fab, lhPx, seed) {
+  const key = fab + '|' + round(lhPx / 4); // 線距約 4px 一階
+  let T = fabCache.get(key);
+  if (T) return T;
+  const S = 256, top = newCanvas(S, S), hc = newCanvas(S, S);
+  const used = fabricOps(top.getContext('2d'), hc.getContext('2d'), true, fab, S, S, round(lhPx / 4) * 4 || 4, rng(seed));
+  T = { top: frozen(top), holes: used.holes ? frozen(hc) : null };
+  fabCache.set(key, T);
+  if (fabCache.size > 40) fabCache.delete(fabCache.keys().next().value);
+  return T;
+}
+function drawFabric(t, fab, CW, CH, lhPx, r, ts, thumb = 0) {
+  if (thumb) {
+    const T = fabricTile(fab, lhPx, 41);
+    t.save(); t.setTransform(1, 0, 0, 1, 0, 0);
+    t.globalCompositeOperation = 'source-atop'; t.fillStyle = t.createPattern(T.top, 'repeat'); t.fillRect(0, 0, CW, CH);
+    if (T.holes) { t.globalCompositeOperation = 'destination-out'; t.fillStyle = t.createPattern(T.holes, 'repeat'); t.fillRect(0, 0, CW, CH); }
+    t.restore();
+  } else fabricOps(t, t, false, fab, CW, CH, lhPx, r);
+  if (fab === 'cord') {
+    overlayTex(t, 'cloud', CW, CH, ts * 3.2, 0.32); // 雲狀的亮塊（絨毛倒向）
+    t.save(); t.setTransform(1, 0, 0, 1, 0, 0);
+    t.globalCompositeOperation = 'source-atop'; t.fillStyle = 'rgba(20,14,6,.1)'; t.fillRect(0, 0, CW, CH);
+    t.restore();
+  }
+}
+// tile=false：直接畫在膠帶上（source-atop、destination-out）；tile=true：t、hc 是空白的圖，一律 source-over
+function fabricOps(t, hc, tile, fab, CW, CH, lhPx, r) {
+  const used = { holes: false };
+  const atop = () => { t.globalCompositeOperation = tile ? 'source-over' : 'source-atop'; };
   t.save(); t.setTransform(1, 0, 0, 1, 0, 0);
   const strokeLines = (vertical, P, color, width, jit, wavy = 0, offset = 0) => {
     t.strokeStyle = color; t.lineWidth = width; t.beginPath();
@@ -661,7 +705,7 @@ function drawFabric(t, fab, CW, CH, lhPx, r, ts) {
   };
   // 平織：格子輪流是橫線或直線在上面 → 一小段亮的線段；線與線之間是暗縫
   const plain = (P, gapA, hiA, slub) => {
-    t.globalCompositeOperation = 'source-atop';
+    atop();
     strokeLines(true, P, `rgba(40,28,18,${gapA})`, max(0.7, P * 0.22), slub);
     strokeLines(false, P, `rgba(40,28,18,${gapA})`, max(0.7, P * 0.22), slub);
     t.strokeStyle = `rgba(255,252,242,${hiA})`; t.lineCap = 'round'; t.lineWidth = max(0.6, P * 0.38);
@@ -674,15 +718,18 @@ function drawFabric(t, fab, CW, CH, lhPx, r, ts) {
     t.lineCap = 'butt';
   };
   const holes = (P, size, alpha, jit) => { // 線交叉的縫隙透光
-    t.globalCompositeOperation = 'destination-out'; t.fillStyle = `rgba(0,0,0,${alpha})`; t.beginPath();
+    used.holes = true;
+    const h = tile ? hc : t;
+    if (!tile) h.globalCompositeOperation = 'destination-out';
+    h.fillStyle = `rgba(0,0,0,${alpha})`; h.beginPath();
     for (let y = 0; y < CH + P; y += P) for (let x = 0; x < CW + P; x += P) {
       const s = size * (0.6 + r() * 0.8), dx = (r() - 0.5) * P * jit, dy = (r() - 0.5) * P * jit;
-      t.rect(x + dx - s / 2, y + dy - s / 2, s, s);
+      h.rect(x + dx - s / 2, y + dy - s / 2, s, s);
     }
-    t.fill();
+    h.fill();
   };
   const streaks = (n, len, a) => { // 纖維／絨毛：短短的亮暗細線
-    t.globalCompositeOperation = 'source-atop'; t.lineWidth = 0.7;
+    atop(); t.lineWidth = 0.7;
     for (const [c, k] of [['255,252,240', 1], ['30,20,12', 0.8]]) {
       t.strokeStyle = `rgba(${c},${a * k})`; t.beginPath();
       for (let i = 0; i < n; i++) { const x = r() * CW, y = r() * CH, l = len * (0.5 + r()), an = (r() - 0.5) * 0.5; t.moveTo(x, y); t.lineTo(x + cos(an) * l, y + sin(an) * l); }
@@ -696,7 +743,7 @@ function drawFabric(t, fab, CW, CH, lhPx, r, ts) {
     streaks((CW * CH) / 160, P * 3, 0.14);
   } else if (fab === 'gauze') { // 紗布：稀疏、線歪歪的、孔透光；整片很柔
     const P = clamp(lhPx / 11, 3, 8);
-    t.globalCompositeOperation = 'source-atop';
+    atop();
     strokeLines(true, P, 'rgba(60,45,25,.13)', max(0.8, P * 0.5), 0.35, 0.12, P / 2);
     strokeLines(false, P, 'rgba(60,45,25,.13)', max(0.8, P * 0.5), 0.35, 0.12, P / 2);
     strokeLines(true, P, 'rgba(255,252,242,.4)', max(0.8, P * 0.3), 0.35, 0.12);
@@ -704,7 +751,7 @@ function drawFabric(t, fab, CW, CH, lhPx, r, ts) {
     holes(P, P * 0.55, 0.6, 0.35);
   } else if (fab === 'burlap') { // 粗麻布：粗線、顏色深淺不一、大孔、毛刺
     const P = clamp(lhPx / 8, 3.5, 10);
-    t.globalCompositeOperation = 'source-atop';
+    atop();
     for (const v of [true, false]) {
       for (let i = 0; i < 2; i++) strokeLines(v, P, i ? 'rgba(255,248,230,.3)' : 'rgba(70,45,25,.22)', max(1, P * (i ? 0.3 : 0.55)), 0.4, 0.06, i ? -P * 0.12 : 0);
     }
@@ -716,7 +763,7 @@ function drawFabric(t, fab, CW, CH, lhPx, r, ts) {
     plain(P, 0.13, 0.16, 0.15);
   } else if (fab === 'cord') { // 燈芯絨：沿著膠帶長邊的一條條凸條，每條上亮下暗；絨毛方向造成雲狀深淺
     const P = clamp(lhPx / 7.5, 3, 10);
-    t.globalCompositeOperation = 'source-atop';
+    atop();
     // 一條凸條的剖面：凹溝暗 → 上緣亮 → 圓頂 → 下緣暗 → 凹溝
     const Pi = max(3, round(P)), wc = newCanvas(4, Pi), wg = wc.getContext('2d'), gr = wg.createLinearGradient(0, 0, 0, Pi);
     gr.addColorStop(0, 'rgba(20,14,6,.55)'); gr.addColorStop(0.14, 'rgba(20,14,6,.12)'); gr.addColorStop(0.32, 'rgba(255,250,225,.3)');
@@ -724,12 +771,9 @@ function drawFabric(t, fab, CW, CH, lhPx, r, ts) {
     wg.fillStyle = gr; wg.fillRect(0, 0, 4, Pi);
     t.fillStyle = t.createPattern(wc, 'repeat'); t.fillRect(0, 0, CW, CH);
     streaks((CW * CH) / 45, P * 0.8, 0.13);
-    t.restore();
-    overlayTex(t, 'cloud', CW, CH, ts * 3.2, 0.32); // 雲狀的亮塊（絨毛倒向）
-    t.save(); t.setTransform(1, 0, 0, 1, 0, 0);
-    t.globalCompositeOperation = 'source-atop'; t.fillStyle = 'rgba(20,14,6,.1)'; t.fillRect(0, 0, CW, CH);
   }
   t.restore();
+  return used;
 }
 function polyPath(t, pts) { t.beginPath(); pts.forEach(([x, y], i) => (i ? t.lineTo(x, y) : t.moveTo(x, y))); t.closePath(); }
 function renderLayer(L, k) {
@@ -746,7 +790,7 @@ function renderLayer(L, k) {
   const warp = geom.creases && (geom.mapTop(0) !== -lh / 2 || geom.mapTop(lw * 0.3) !== -lh / 2 || geom.mapBot(-lw * 0.2) !== lh / 2);
   if (warp) {
     const sy = CH / 2 - (lh / 2) * k, sh = lh * k;
-    const cs = L.thumb ? 4 : 2; // 一欄幾像素
+    const cs = L.thumb ? 6 : 2; // 一欄幾像素（縮圖粗一點，比較快）
     for (let cx = 0; cx < CW; cx += cs) {
       const x = (cx + cs / 2) / k - CW / (2 * k), tp = geom.mapTop(x), bt = geom.mapBot(x);
       t.drawImage(P, cx, sy, cs, sh, cx, CH / 2 + tp * k, cs, (bt - tp) * k);
@@ -770,11 +814,11 @@ function renderLayer(L, k) {
   }
   // 3. 材質紋理
   const ts = clamp((lh * k) / 110, 0.45, 2.2);
-  if (mat.tex === 'washi') { overlayTex(t, 'washi', CW, CH, ts, 0.9); overlayTex(t, 'grain', CW, CH, ts * 0.6, 0.5); }
+  if (mat.tex === 'washi') { overlayTex(t, 'washi', CW, CH, ts, 0.9); if (L.thumb < 2) overlayTex(t, 'grain', CW, CH, ts * 0.6, 0.5); } // 小縮圖：顆粒看不到，省一層
   else if (mat.tex === 'paper') { overlayTex(t, kind === 'kraft' ? 'kraft' : 'paper', CW, CH, ts * 0.8, 1); }
   else if (mat.tex && !mat.fab) overlayTex(t, mat.tex, CW, CH, mat.tex === 'scrim' ? max(0.9, ts * 0.8) : mat.tex === 'linen' || mat.tex === 'cotton' ? ts * 0.75 : ts, mat.tex === 'satin' ? 0.6 : mat.tex === 'scrim' ? 1 : 1);
   if (kind === 'kraft' && mat.tex !== 'paper') overlayTex(t, 'kraft', CW, CH, ts * 0.8, 0.7);
-  if (mat.fab) drawFabric(t, mat.fab, CW, CH, lh * k, rng(seed * 17 + 9), ts);
+  if (mat.fab) drawFabric(t, mat.fab, CW, CH, lh * k, rng(seed * 17 + 9), ts, L.thumb);
   // 4. 皺褶光影
   const lc = lightCanvas(geom, mat, lh, CW, CH, k, seed, geom.rough, L.thumb);
   t.save(); t.setTransform(1, 0, 0, 1, 0, 0); t.globalCompositeOperation = 'source-atop'; t.imageSmoothingEnabled = true; t.drawImage(lc, 0, 0, CW, CH); t.restore();
@@ -935,8 +979,17 @@ function render(o, w, h, k, thumb = false) {
     g.save();
     g.setTransform(k, 0, 0, k, CW / 2, CH / 2);
     g.translate(L.cx, L.cy); g.rotate(L.rot);
-    g.shadowColor = `rgba(45,32,22,${(mat.shadow * lift).toFixed(3)})`;
-    g.shadowBlur = L.lh * 0.07 * k * lift * (thumb ? 0.5 : 1); g.shadowOffsetY = L.lh * 0.025 * k * lift; g.shadowOffsetX = L.lh * 0.008 * k; // 縮圖：陰影模糊小一點（比較快）
+    if (thumb) {
+      // 縮圖：陰影不用 shadowBlur（很慢）——把膠帶縮成 1/6 塗黑、再放大回來（放大時的內插就是模糊）
+      const q = 6, sw = max(2, ceil(R.c.width / q)), shh = max(2, ceil(R.c.height / q)), sc = newCanvas(sw, shh), sg = sc.getContext('2d');
+      sg.drawImage(R.c, 0, 0, sw, shh); sg.globalCompositeOperation = 'source-in'; sg.fillStyle = 'rgb(45,32,22)'; sg.fillRect(0, 0, sw, shh);
+      g.globalAlpha = mat.shadow * lift * 0.9; g.imageSmoothingEnabled = true;
+      const dx = L.lh * 0.008, dy = L.lh * 0.025 * lift, gr = L.lh * 0.03 * lift;
+      g.drawImage(sc, -R.W / 2 + dx - gr, -R.H / 2 + dy - gr, R.W + gr * 2, R.H + gr * 2);
+    } else {
+      g.shadowColor = `rgba(45,32,22,${(mat.shadow * lift).toFixed(3)})`;
+      g.shadowBlur = L.lh * 0.07 * k * lift; g.shadowOffsetY = L.lh * 0.025 * k * lift; g.shadowOffsetX = L.lh * 0.008 * k;
+    }
     g.globalAlpha = mat.alpha * (p.alpha || 1);
     g.drawImage(R.c, -R.W / 2, -R.H / 2, R.W, R.H);
     g.restore();
@@ -958,8 +1011,9 @@ export function drawTape(ctx, w, h, a, color, seed, material) {
   const px = w * (hypot(m.a, m.b) || 1), ratio = h / w;
   let B = pow(2, ceil(Math.log2(max(16, px)) * 4 - 1e-6) / 4);
   B = min(B, 2600, 1500 / ratio);
-  const thumb = o.quality === 'thumb' || (o.quality !== 'full' && B <= 256); // 縮圖：小光影圖、皺褶少一半
-  const key = [o.shape, typeof o.pattern === 'object' ? o.pattern?.id : o.pattern, o.color, o.color2, o.material, o.seed, o.pattern2, o.top, o.material2, ratio.toFixed(3), round(B), thumb ? 1 : 0].join('|');
+  // 縮圖等級：0 完整；1 輕量（≤600 裝置像素：小光影圖、粗欄位、小陰影，皺褶位置不變）；2 面板小縮圖（≤360 或 quality:'thumb'：再少一半皺褶）
+  const thumb = o.quality === 'full' ? 0 : o.quality === 'thumb' || B <= 360 ? 2 : B <= 600 ? 1 : 0;
+  const key = [o.shape, typeof o.pattern === 'object' ? o.pattern?.id : o.pattern, o.color, o.color2, o.material, o.seed, o.pattern2, o.top, o.material2, ratio.toFixed(3), round(B), thumb].join('|');
   const base = key.slice(0, key.lastIndexOf('|', key.lastIndexOf('|') - 1));
   let R = cache.get(key);
   if (R) { cache.delete(key); cache.set(key, R); } else {
