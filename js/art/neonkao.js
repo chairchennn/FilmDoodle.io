@@ -115,7 +115,7 @@ export const ART_NEONKAO = [
   textDef('nk_squint', '(>_<)!', ORANGE, '(>_<)!', 13),
   textDef('nk_happy', '(*´▽`*)', PINK, '(*´▽`*)', 14),
   textDef('nk_kiss', 'ε(・o・)з', MINT, 'ε(・o・)з', 15),
-  textDef('nk_hmm', '【・_・?】', YEL, '【・_・?】', 16),
+  textDef('nk_hmm', '【・_・!?】', YEL, '【・_・!?】', 16),
   textDef('nk_love', '(´∀`)♡', RED, '(´∀`)♡', 17),
   textDef('nk_yay', '\\(^o^)/', ORANGE, '\\(^o^)/', 18),
   textDef('nk_double', 'v(・∀・)v', LIME, 'v(・∀・)v', 19),
