@@ -432,10 +432,16 @@
     <div class="sub">
       <span class="sub-label">剪法</span>
       <div class="seg cut-modes" role="radiogroup" aria-label="剪法">
-        <button type="button" role="radio" data-cutmode="draw" aria-checked="true">手繪一圈</button>
-        <button type="button" role="radio" data-cutmode="points" aria-checked="false">一點一點點</button>
+        <button type="button" role="radio" data-cutmode="auto" aria-checked="false" hidden>自動</button>
+        <button type="button" role="radio" data-cutmode="draw" aria-checked="true">手繪</button>
+        <button type="button" role="radio" data-cutmode="points" aria-checked="false">點點</button>
+        <button type="button" role="radio" data-cutmode="shape" aria-checked="false">形狀</button>
       </div>
       <button class="chip" type="button" id="btnCutClose" hidden>連成形狀</button>
+    </div>
+    <div class="cut-shape-row" id="cutShapeRow" hidden>
+      <div class="cut-shapes" id="cutShapes" role="radiogroup" aria-label="形狀"></div>
+      <button class="chip" type="button" id="btnShapeToPts">改成點點修</button>
     </div>
     <div class="sub">
       <span class="sub-label">白邊</span>

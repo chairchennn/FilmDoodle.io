@@ -13,7 +13,7 @@ import { TAPE_SHAPES, TAPE_PATTERNS, TAPE_COLORS, TAPE_MATERIALS, TAPE_MATERIAL_
 import { STICKERS, CATEGORIES, HIDDEN_CATS, HIDDEN_IDS, PALETTE, drawStickerDef, stickerBox, isRecolorable } from './stickers.js';
 import { FOUR_LAYOUTS, PAPERS, fourLayout, drawPaper, drawPaperFront, cellCrop } from './fourcut.js';
 import { readPhotoDate } from './exif.js';
-import { MARGINS, smoothLoop, polyArea, drawCutPhoto, makeCutSticker, drawCutPreview, hasTransparency, splineLoop, toCtrl } from './cutout.js';
+import { MARGINS, smoothLoop, polyArea, drawCutPhoto, makeCutSticker, drawCutPreview, hasTransparency, splineLoop, toCtrl, CUT_SHAPES, shapePts, shapeToCtrl, drawShapeIcon } from './cutout.js';
 import { XF0, normXf, xfCrop, xfPan, drawXf, ZOOM_MAX, ANGLE_MAX } from './photoxf.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -2375,6 +2375,12 @@ function cutSourceImage() {
   const w = Math.max(1, Math.round(crop.w * z * k)), h = Math.max(1, Math.round(crop.h * z * k));
   return applyFx(developBase(src, crop, w, h, { preset: state.preset, adj: state.adj, lutN: 33 }), { adj: state.adj, date: null }, null, true);
 }
+// 形狀框：短邊 70%，放在正中央
+function defaultCutShape(type = 'circle', prev = null) {
+  const d = CUT_SHAPES.find((s) => s.id === type) || CUT_SHAPES[2];
+  const k = prev ? Math.max(prev.w, prev.h) / Math.max(...d.box) : 1;
+  return { type: d.id, cx: prev?.cx ?? 0.5, cy: prev?.cy ?? 0.5, w: d.box[0] * k, h: d.box[1] * k, rot: prev?.rot || 0 };
+}
 // 再剪：打開剪下視窗並載入原本的點／形狀；舊的剪貼（沒有原圖）用貼圖本身當原圖
 let oldCutHinted = false;
 function recutSticker(st) {
@@ -2395,7 +2401,7 @@ function openCut(opt = {}) {
   cut.cell = state.mode === 'four' ? (state.four.photos[state.cropCell] ? state.cropCell : state.four.photos.findIndex(Boolean)) : -1;
   cut.ctrl = rc?.ctrl ? rc.ctrl.map((p) => p.slice()) : [];
   cut.shape = rc?.shape ? { ...rc.shape } : null;
-  cut.closed = cut.ctrl.length >= 3; cut.hist = [];
+  cut.closed = cut.ctrl.length >= 3; cut.hist = []; cut.shapeTipped = false; cut.mask = null;
   cut.view = { k: 1, x: 0, y: 0 };
   cut.mode = rc ? (rc.shape ? 'shape' : rc.mode === 'points' ? 'points' : cut.ctrl.length ? 'points' : 'draw') : (opt.mode || 'draw');
   cut.margin = rc?.margin || state.frame.cut?.margin || 'thin';
@@ -2427,20 +2433,38 @@ function openCut(opt = {}) {
   requestAnimationFrame(() => { fitCutCanvas(); openCutSync(); });
 }
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
-function pushCutHist() { cut.hist.push({ ctrl: cut.ctrl.map((p) => p.slice()), closed: cut.closed }); if (cut.hist.length > 40) cut.hist.shift(); }
+function pushCutHist() { cut.hist.push({ ctrl: cut.ctrl.map((p) => p.slice()), closed: cut.closed, shape: cut.shape && { ...cut.shape }, mode: cut.mode, mask: cut.mask }); if (cut.hist.length > 40) cut.hist.shift(); }
+function popCutHist() {
+  const h = cut.hist.pop();
+  if (!h) return;
+  Object.assign(cut, { ctrl: h.ctrl, closed: h.closed, shape: h.shape, mode: h.mode, mask: h.mask });
+}
 function openCutSync() {
-  const has = cut.closed && cut.ctrl.length >= 3;
+  const shapeMode = cut.mode === 'shape';
+  const has = shapeMode ? !!cut.shape : cut.closed && cut.ctrl.length >= 3;
+  $('#cutShapeRow').hidden = !shapeMode;
+  $('#cutStage').dataset.mode = cut.mode;
+  $$('#cutShapes button').forEach((b) => b.setAttribute('aria-checked', String(shapeMode && b.dataset.id === cut.shape?.type)));
   $('#btnCutPaste').disabled = !has;
   $('#btnCutSticker').disabled = !has;
   $('#btnCutUndo').disabled = !cut.hist.length;
   $('#btnCutClose').hidden = !(cut.mode === 'points' && !cut.closed && cut.ctrl.length >= 3);
   $$('[data-cutmode]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.cutmode === cut.mode)));
-  $('#cutTip').hidden = cut.ctrl.length > 0;
-  $('#cutTip').textContent = cut.mode === 'points'
-    ? '沿著主角一點一點點下去，點回第一個點就連成形狀'
-    : (finePointer() ? '沿著要留的地方拖曳畫一圈・滾輪放大檢視' : '用手指沿著要留的地方畫一圈・兩指放大檢視');
+  $('#cutTip').hidden = shapeMode ? !!cut.shapeTipped : cut.ctrl.length > 0;
+  $('#cutTip').textContent = shapeMode ? '拖形狀移動・拖角放大縮小・拖邊拉長・上面的圓鈕轉動'
+    : cut.mode === 'points' ? '沿著主角一點一點點下去，點回第一個點就連成形狀'
+      : (finePointer() ? '沿著要留的地方拖曳畫一圈・滾輪放大檢視' : '用手指沿著要留的地方畫一圈・兩指放大檢視');
   $$('#cutMargins .chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === cut.margin)));
   drawCut();
+}
+function setCutMode(m) {
+  if (cut.mode === m) return;
+  pushCutHist();
+  if (m !== 'shape' && cut.mode !== 'shape' && cut.ctrl.length) { cut.ctrl = []; cut.closed = false; }
+  if (m === 'shape') { cut.ctrl = []; cut.closed = false; if (!cut.shape) cut.shape = defaultCutShape('circle'); }
+  cut.mode = m;
+  if (m === 'auto' && typeof runAutoCut === 'function') runAutoCut();
+  openCutSync();
 }
 function fitCutCanvas() {
   const c = $('#cutCanvas'), st = $('#cutStage'), dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -2454,7 +2478,45 @@ function cutRect() {
   const w = img.width * k, h = img.height * k;
   return { x: (c.width - w) / 2 + cut.view.x, y: (c.height - h) / 2 + cut.view.y, w, h };
 }
-const curCut = () => (cut.closed && cut.ctrl.length >= 3 ? { pts: splineLoop(cut.ctrl), margin: cut.margin, seed: cut.seed } : null);
+const curCut = () => {
+  if (cut.mode === 'shape') return cut.shape && cut.image ? { pts: shapePts(cut.shape, cut.image.width, cut.image.height), margin: cut.margin, seed: cut.seed } : null;
+  return cut.closed && cut.ctrl.length >= 3 ? { pts: splineLoop(cut.ctrl), margin: cut.margin, seed: cut.seed } : null;
+};
+// 形狀框在剪紙台畫布上的位置：中心、半寬半高、角度、把手
+function shapeFrame() {
+  const R = cutRect(), sh = cut.shape, S = Math.min(cut.image.width, cut.image.height) * (R.w / cut.image.width);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  return { cx: R.x + sh.cx * R.w, cy: R.y + sh.cy * R.h, hw: (sh.w * S) / 2, hh: (sh.h * S) / 2, rot: sh.rot || 0, S, R, knob: 30 * dpr, hit: 22 * dpr };
+}
+function shapeLocal(f, px, py) {
+  const dx = px - f.cx, dy = py - f.cy, c = Math.cos(-f.rot), s = Math.sin(-f.rot);
+  return { x: dx * c - dy * s, y: dx * s + dy * c };
+}
+function shapeHandle(p) {
+  if (!cut.shape) return null;
+  const f = shapeFrame(), l = shapeLocal(f, p.px, p.py), near = (x, y) => Math.hypot(l.x - x, l.y - y) < f.hit;
+  if (near(0, -f.hh - f.knob)) return 'rot';
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) if (near(sx * f.hw, sy * f.hh)) return 'corner';
+  if (near(f.hw, 0) || near(-f.hw, 0)) return 'ex';
+  if (near(0, f.hh) || near(0, -f.hh)) return 'ey';
+  if (Math.abs(l.x) <= f.hw && Math.abs(l.y) <= f.hh) return 'move';
+  return null;
+}
+function drawShapeFrame(ctx) {
+  const f = shapeFrame(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  ctx.save();
+  ctx.translate(f.cx, f.cy); ctx.rotate(f.rot);
+  ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 1.5 * dpr; ctx.setLineDash([6 * dpr, 5 * dpr]);
+  ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 3;
+  ctx.strokeRect(-f.hw, -f.hh, f.hw * 2, f.hh * 2);
+  ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(0, -f.hh); ctx.lineTo(0, -f.hh - f.knob); ctx.stroke();
+  const dot = (x, y, r, fill) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = 1.4 * dpr; ctx.strokeStyle = '#655047'; ctx.stroke(); };
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) dot(sx * f.hw, sy * f.hh, 7 * dpr, '#fffdf6');
+  for (const [x, y] of [[f.hw, 0], [-f.hw, 0], [0, f.hh], [0, -f.hh]]) dot(x, y, 5 * dpr, '#fffdf6');
+  dot(0, -f.hh - f.knob, 9 * dpr, '#e9d79a');
+  ctx.restore();
+}
 function drawCut() {
   const c = $('#cutCanvas'), ctx = c.getContext('2d');
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -2464,6 +2526,7 @@ function drawCut() {
   ctx.drawImage(cut.image, R.x, R.y, R.w, R.h);
   const cc = curCut();
   if (cc) { ctx.save(); ctx.translate(R.x, R.y); drawCutPreview(ctx, R.w, R.h, cc); ctx.restore(); }
+  if (cut.mode === 'shape' && cut.shape) { drawShapeFrame(ctx); return; }
   // 控制點：可以拖來修（形狀還沒連起來時，顯示點和連線）
   if (cut.ctrl.length) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -2519,6 +2582,16 @@ function buildCutUI() {
       cut.drawing = null; cut.dragPt = -1;
       const [a, b] = [...cut.pts.values()];
       cut.pinch = { d0: Math.hypot(a.px - b.px, a.py - b.py) || 1, k0: cut.view.k, x0: cut.view.x, y0: cut.view.y, m0: { x: (a.px + b.px) / 2, y: (a.py + b.py) / 2 } };
+      if (cut.mode === 'shape' && cut.shape) { pushCutHist(); cut.shapeDrag = null; cut.pinch.shape = { ...cut.shape }; cut.pinch.a0 = Math.atan2(b.py - a.py, b.px - a.px); }
+    } else if (cut.pts.size === 1 && cut.mode === 'shape' && cut.shape) {
+      // 形狀框：拖內部移動、拖角等比縮放、拖邊中點單向拉伸、上方圓鈕旋轉
+      const h = shapeHandle(p);
+      if (h) {
+        pushCutHist();
+        const f = shapeFrame();
+        cut.shapeDrag = { h, p0: p, s0: { ...cut.shape }, d0: Math.hypot(p.px - f.cx, p.py - f.cy) || 1, a0: Math.atan2(p.py - f.cy, p.px - f.cx) };
+        cut.shapeTipped = true; $('#cutTip').hidden = true;
+      }
     } else if (cut.pts.size === 1) {
       const R = cutRect(), hitR = 22 * Math.min(2, window.devicePixelRatio || 1);
       const near = cut.ctrl.findIndex(([x, y]) => Math.hypot(R.x + x * R.w - p.px, R.y + y * R.h - p.py) < hitR);
@@ -2533,7 +2606,16 @@ function buildCutUI() {
     if (!cut.pts.has(e.pointerId)) return;
     const p = cutPoint(e);
     cut.pts.set(e.pointerId, p);
-    if (cut.pinch && cut.pts.size >= 2) {
+    if (cut.pinch?.shape && cut.pts.size >= 2) {
+      const [a, b] = [...cut.pts.values()], k = Math.hypot(a.px - b.px, a.py - b.py) / cut.pinch.d0, s0 = cut.pinch.shape;
+      cut.shape = { ...s0, w: Math.max(0.05, s0.w * k), h: Math.max(0.05, s0.h * k), rot: s0.rot + Math.atan2(b.py - a.py, b.px - a.px) - cut.pinch.a0 };
+    } else if (cut.shapeDrag) {
+      const g = cut.shapeDrag, f = shapeFrame(), s0 = g.s0;
+      if (g.h === 'move') cut.shape = { ...s0, cx: clamp01(s0.cx + (p.px - g.p0.px) / f.R.w), cy: clamp01(s0.cy + (p.py - g.p0.py) / f.R.h) };
+      else if (g.h === 'corner') { const k = Math.hypot(p.px - f.cx, p.py - f.cy) / g.d0; cut.shape = { ...s0, w: Math.max(0.05, s0.w * k), h: Math.max(0.05, s0.h * k) }; }
+      else if (g.h === 'ex' || g.h === 'ey') { const l = shapeLocal(f, p.px, p.py), v = Math.max(0.05, (2 * Math.abs(g.h === 'ex' ? l.x : l.y)) / f.S); cut.shape = { ...s0, [g.h === 'ex' ? 'w' : 'h']: v }; }
+      else if (g.h === 'rot') { let r = s0.rot + Math.atan2(p.py - f.cy, p.px - f.cx) - g.a0; const q = Math.PI / 2, n = Math.round(r / q); if (Math.abs(r - n * q) < 0.06) r = n * q; cut.shape = { ...s0, rot: r }; }
+    } else if (cut.pinch && cut.pts.size >= 2) {
       const [a, b] = [...cut.pts.values()], m = { x: (a.px + b.px) / 2, y: (a.py + b.py) / 2 };
       cut.view.k = Math.min(5, Math.max(1, (cut.pinch.k0 * Math.hypot(a.px - b.px, a.py - b.py)) / cut.pinch.d0));
       cut.view.x = cut.pinch.x0 + m.x - cut.pinch.m0.x;
@@ -2546,6 +2628,7 @@ function buildCutUI() {
     cut.pts.delete(e.pointerId);
     if (cut.pts.size) return;
     if (cut.pinch) { cut.pinch = null; drawCut(); return; }
+    if (cut.shapeDrag) { cut.shapeDrag = null; openCutSync(); return; }
     if (cut.dragPt >= 0) { cut.dragPt = -1; openCutSync(); return; }
     const raw = cut.drawing;
     cut.drawing = null;
@@ -2567,13 +2650,32 @@ function buildCutUI() {
     if (cut.view.k === 1) { cut.view.x = 0; cut.view.y = 0; }
     drawCut();
   }, { passive: false });
-  $('#btnCutUndo').addEventListener('click', () => { const h = cut.hist.pop(); if (h) { cut.ctrl = h.ctrl; cut.closed = h.closed; } openCutSync(); });
-  $('#btnCutRedo').addEventListener('click', () => { pushCutHist(); cut.ctrl = []; cut.closed = false; cut.view = { k: 1, x: 0, y: 0 }; openCutSync(); });
-  $$('[data-cutmode]').forEach((b) => b.addEventListener('click', () => {
-    if (cut.mode === b.dataset.cutmode) return;
-    if (cut.ctrl.length) { pushCutHist(); cut.ctrl = []; cut.closed = false; }
-    cut.mode = b.dataset.cutmode; openCutSync();
-  }));
+  $('#btnCutUndo').addEventListener('click', () => { popCutHist(); openCutSync(); });
+  $('#btnCutRedo').addEventListener('click', () => {
+    pushCutHist(); cut.ctrl = []; cut.closed = false; cut.view = { k: 1, x: 0, y: 0 };
+    if (cut.mode === 'shape') cut.shape = defaultCutShape(cut.shape?.type);
+    openCutSync();
+  });
+  $$('[data-cutmode]').forEach((b) => b.addEventListener('click', () => setCutMode(b.dataset.cutmode)));
+  // 形狀：12 種（線稿圖示＋名稱）
+  for (const s of CUT_SHAPES) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.id = s.id; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', s.name);
+    const c = makeCanvas(56, 56);
+    drawShapeIcon(c.getContext('2d'), s.id, 28, 28, 44, { stroke: '#5a4840', lw: 2.2 });
+    const n = document.createElement('span'); n.textContent = s.name;
+    b.append(c, n);
+    b.addEventListener('click', () => { pushCutHist(); cut.shape = defaultCutShape(s.id, cut.shape); openCutSync(); });
+    $('#cutShapes').append(b);
+  }
+  // 改成點點修：形狀 → 24 個可以拖的點（單向；「上一步」可以退回形狀）
+  $('#btnShapeToPts').addEventListener('click', () => {
+    if (!cut.shape) return;
+    pushCutHist();
+    cut.ctrl = shapeToCtrl(cut.shape, cut.image.width, cut.image.height, 24); cut.closed = true; cut.mode = 'points';
+    toast('可以拖白色的點來修形狀', { ms: 2600 });
+    openCutSync();
+  });
   $('#btnCutClose').addEventListener('click', () => { if (cut.ctrl.length >= 3) { pushCutHist(); cut.closed = true; openCutSync(); } });
   $('#btnCutWhole').addEventListener('click', () => {
     const img = cut.src;

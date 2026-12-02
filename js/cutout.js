@@ -180,3 +180,105 @@ export function toCtrl(loop, n = 18) {
   for (let i = 0; i < n; i++) out.push(loop[Math.floor((i * loop.length) / n)].slice());
   return out;
 }
+
+// =====================================================================
+// 第十三版：基本形狀（剪下視窗和色紙共用）
+// 每個形狀是一個產生器：回傳 [-0.5, 0.5] 方框裡、順時針、點很密的閉合路徑（剪刀邊才會自然）
+// box：預設的形狀框寬高（以照片短邊為 1），例如橢圓比較扁
+// =====================================================================
+const TAU = Math.PI * 2;
+const polar = (n, rf) => Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU - Math.PI / 2, r = rf(a); return [Math.cos(a) * r, Math.sin(a) * r]; });
+// 多邊形每條邊切成小段（scissorEdge 要夠密）
+function dense(poly, step = 0.02) {
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+    for (let k = 0; k < n; k++) out.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
+  }
+  return out;
+}
+function roundRect(r, n = 10) {
+  const out = [], c = [[0.5 - r, -0.5 + r, -Math.PI / 2], [0.5 - r, 0.5 - r, 0], [-0.5 + r, 0.5 - r, Math.PI / 2], [-0.5 + r, -0.5 + r, Math.PI]];
+  for (const [cx, cy, a0] of c) for (let k = 0; k <= n; k++) { const a = a0 + (k / n) * (Math.PI / 2); out.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); }
+  return dense(out);
+}
+// 讓點填滿 [-0.5, 0.5]
+function fit(pts) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  const sx = 1 / (x1 - x0 || 1), sy = 1 / (y1 - y0 || 1);
+  const out = pts.map(([x, y]) => [(x - x0) * sx - 0.5, (y - y0) * sy - 0.5]);
+  return polyArea(out) < 0 ? out.reverse() : out;
+}
+function stampEdge() {
+  // 郵票邊：四邊一排半圓缺口
+  const out = [], holes = 7, r = 0.5 / holes / 2 * 0.8;
+  const edge = (ax, ay, bx, by) => {
+    const nx = by - ay, ny = -(bx - ax), l = Math.hypot(nx, ny), ux = (bx - ax), uy = (by - ay);
+    for (let i = 0; i < holes; i++) {
+      const t0 = i / holes, tm = (i + 0.5) / holes;
+      out.push([ax + ux * t0, ay + uy * t0]);
+      const mx = ax + ux * tm, my = ay + uy * tm, len = Math.hypot(ux, uy);
+      for (let k = 0; k <= 8; k++) {
+        const a = Math.PI - (k / 8) * Math.PI, ex = Math.cos(a) * r, ey = Math.sin(a) * r;
+        out.push([mx + (ux / len) * ex - (nx / l) * ey, my + (uy / len) * ex - (ny / l) * ey]);
+      }
+    }
+  };
+  edge(-0.5, -0.5, 0.5, -0.5); edge(0.5, -0.5, 0.5, 0.5); edge(0.5, 0.5, -0.5, 0.5); edge(-0.5, 0.5, -0.5, -0.5);
+  return fit(dense(out, 0.015));
+}
+export const CUT_SHAPES = [
+  { id: 'square', name: '方形', box: [0.7, 0.7], gen: () => dense([[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) },
+  { id: 'rounded', name: '圓角方', box: [0.7, 0.7], gen: () => roundRect(0.16) },
+  { id: 'circle', name: '圓形', box: [0.7, 0.7], gen: () => polar(120, () => 0.5) },
+  { id: 'ellipse', name: '橢圓', box: [0.7, 0.5], gen: () => polar(120, () => 0.5) },
+  { id: 'heart', name: '愛心', box: [0.7, 0.66], gen: () => fit(Array.from({ length: 140 }, (_, i) => { const t = (i / 140) * TAU; return [16 * Math.sin(t) ** 3, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))]; })) },
+  { id: 'star', name: '星星', box: [0.72, 0.7], gen: () => fit(dense(Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * TAU - Math.PI / 2, r = i % 2 ? 0.2 : 0.5; return [Math.cos(a) * r, Math.sin(a) * r]; }))) },
+  { id: 'triangle', name: '三角', box: [0.72, 0.64], gen: () => dense([[0, -0.5], [0.5, 0.5], [-0.5, 0.5]]) },
+  { id: 'cloud', name: '雲朵', box: [0.78, 0.52], gen: () => fit(polar(160, (a) => 0.5 * (0.82 + 0.18 * Math.abs(Math.sin(3.5 * (a + Math.PI / 2)))))) },
+  { id: 'tag', name: '標籤', box: [0.72, 0.42], gen: () => dense([[-0.5, 0], [-0.3, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.3, 0.5]]) },
+  { id: 'arch', name: '拱窗', box: [0.56, 0.72], gen: () => fit(dense([[0.5, 0.5], [-0.5, 0.5], ...Array.from({ length: 25 }, (_, k) => { const a = Math.PI + (k / 24) * Math.PI; return [Math.cos(a) * 0.5, Math.sin(a) * 0.5]; })])) },
+  { id: 'stamp', name: '郵票邊', box: [0.6, 0.72], gen: stampEdge },
+  { id: 'flower', name: '花朵', box: [0.72, 0.72], gen: () => fit(polar(160, (a) => 0.5 * (0.6 + 0.4 * Math.abs(Math.cos(2.5 * (a + Math.PI / 2)))))) },
+];
+const shapeCache = new Map();
+export function shapeUnit(type) {
+  if (!shapeCache.has(type)) shapeCache.set(type, (CUT_SHAPES.find((s) => s.id === type) || CUT_SHAPES[2]).gen());
+  return shapeCache.get(type);
+}
+// 形狀框 { type, cx, cy, w, h, rot }（cx、cy：照片 0~1；w、h：以照片短邊為 1；rot：弧度）→ 照片 0~1 座標的點
+export function shapePts(shape, W, H) {
+  const S = Math.min(W, H), c = Math.cos(shape.rot || 0), s = Math.sin(shape.rot || 0);
+  return shapeUnit(shape.type).map(([u, v]) => {
+    const x = u * shape.w * S, y = v * shape.h * S;
+    return [(shape.cx * W + x * c - y * s) / W, (shape.cy * H + x * s + y * c) / H];
+  });
+}
+// 形狀 → n 個可以拖的點（沿著邊等距）
+export function shapeToCtrl(shape, W, H, n = 24) {
+  const pts = shapePts(shape, W, H).map(([x, y]) => [x * W, y * H]);
+  let per = 0;
+  const seg = pts.map((a, i) => { const b = pts[(i + 1) % pts.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); per += l; return l; });
+  const out = [];
+  let i = 0, acc = 0;
+  for (let k = 0; k < n; k++) {
+    const target = (k / n) * per;
+    while (acc + seg[i] < target && i < pts.length - 1) acc += seg[i++];
+    const a = pts[i], b = pts[(i + 1) % pts.length], t = seg[i] ? (target - acc) / seg[i] : 0;
+    out.push([(a[0] + (b[0] - a[0]) * t) / W, (a[1] + (b[1] - a[1]) * t) / H]);
+  }
+  return out;
+}
+// 形狀的小圖示（線稿或填色）
+export function drawShapeIcon(ctx, type, x, y, size, { fill = null, stroke = '#5a4840', lw = 1.6 } = {}) {
+  const pts = shapeUnit(type), def = CUT_SHAPES.find((s) => s.id === type) || CUT_SHAPES[2];
+  const k = size / Math.max(def.box[0], def.box[1]), w = def.box[0] * k, h = def.box[1] * k;
+  ctx.save();
+  ctx.beginPath();
+  pts.forEach(([u, v], i) => (i ? ctx.lineTo(x + u * w, y + v * h) : ctx.moveTo(x + u * w, y + v * h)));
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke(); }
+  ctx.restore();
+}
