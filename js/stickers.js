@@ -1012,6 +1012,20 @@ function hexToRgba(hex, a) {
 // 第十二版：iPhone（WebKit）上「位移陰影」的技巧沒有效果，改成完全不用 shadow／filter 的做法：
 //   ①把本體（線加粗）用很低的解析度畫到小畫布 ②整張染成同一個顏色 ③再縮一半到更小的畫布
 //   ④把兩張小畫布用平滑放大貼回原位——放大時的內插就是柔和的模糊。只用 drawImage，所有瀏覽器都一樣。
+// 第十二版審查：光的顏色＝主色調亮 40%、飽和度拉高一點；暗或灰的顏色調亮 60%，又暗又灰就不畫光
+function glowColor(hex) {
+  const h = hex.replace('#', ''), v = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
+  let r = ((v >> 16) & 255) / 255, g = ((v >> 8) & 255) / 255, b = (v & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const sat = mx ? (mx - mn) / mx : 0;
+  if (L < 0.2 && sat < 0.3) return null;
+  const k = L < 0.35 || sat < 0.3 ? 0.6 : 0.4;
+  // 先把飽和度拉高 25%（離灰色遠一點），再往白色調亮
+  const avg = (r + g + b) / 3;
+  [r, g, b] = [r, g, b].map((c) => Math.min(1, Math.max(0, avg + (c - avg) * 1.25)));
+  [r, g, b] = [r, g, b].map((c) => c + (1 - c) * k);
+  return '#' + [r, g, b].map((c) => Math.round(c * 255).toString(16).padStart(2, '0')).join('');
+}
 let glowSmall = null, glowTiny = null, inGlow = false;
 function drawGlowUnder(ctx, def, color, glow, strokeScale, seed) {
   if (typeof document === 'undefined') return;
@@ -1037,7 +1051,9 @@ function drawGlowUnder(ctx, def, color, glow, strokeScale, seed) {
   g.setTransform(m.a / f, m.b / f, m.c / f, m.d / f, (m.e - x0) / f, (m.f - y0) / f);
   inGlow = true;
   try { drawStickerDef(g, def, color, 1, 0, strokeScale * 2, seed); } finally { inGlow = false; } // 只畫本體，不再進來
-  const base = typeof color === 'string' && color[0] === '#' ? color : (typeof def.color === 'string' ? def.color : '#ffffff');
+  const raw = typeof color === 'string' && color[0] === '#' ? color : (typeof def.color === 'string' ? def.color : '#ffffff');
+  const base = glowColor(raw);
+  if (!base) return; // 太暗又太灰的顏色：光會變成髒髒的影子，不畫
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalCompositeOperation = 'source-in';
   g.fillStyle = base;
@@ -1055,7 +1071,7 @@ function drawGlowUnder(ctx, def, color, glow, strokeScale, seed) {
   const ga = ctx.globalAlpha;
   ctx.globalAlpha = ga; // 外圈：大範圍的柔光
   ctx.drawImage(t, 0, 0, tw, th, x0, y0, W, H);
-  ctx.globalAlpha = ga * 0.5; // 內圈：貼著線的亮邊
+  ctx.globalAlpha = ga * 0.7; // 內圈：貼著線的亮邊
   ctx.drawImage(c, 0, 0, sw, sh, x0, y0, W, H);
   ctx.restore();
 }

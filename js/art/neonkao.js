@@ -95,7 +95,7 @@ const nk = (id, name, color, parts, vb) => ({ id, name, cat: 'neonkao', style: '
 // 寫字的貼圖（不能左右翻）
 function textDef(id, name, color, str, seed, o = {}) {
   const h = o.h || 30, { lines, dots, w } = write(str, h, seed, o);
-  const parts = [{ d: lines, s: 'M', w: o.lw || 1.7 }];
+  const parts = [{ d: lines, s: 'M', w: o.lw || 2.2 }]; // 第十二版審查：粗一點，亮的天空上也看得到
   if (dots) parts.push({ d: dots, f: 'M' });
   return { ...nk(id, name, color, parts, [n(max(w, h)), h + 4]), noFlip: true };
 }
@@ -128,18 +128,18 @@ export const ART_NEONKAO = [
   textDef('nk_kira', 'キラキラ', MINT, 'キラキラ', 25, { slant: -12 }),
   textDef('nk_peace_jp', 'ピース', YEL, 'ピース', 26),
   // 符號（14）
-  nk('nk_heart', '空心愛心', PINK, [{ d: curve(heartPts(50, 44, 70)), s: 'M', w: 2 }], [100, 100]),
-  nk('nk_hearts2', '兩顆愛心', RED, [{ d: curve(heartPts(38, 56, 50)) + curve(heartPts(78, 22, 26)), s: 'M', w: 1.9 }], [100, 100]),
-  nk('nk_stars', '小星星', YEL, [{ d: starD(30, 60, 14) + starD(66, 32, 10) + starD(74, 72, 7), f: 'M' }], [100, 100]),
-  nk('nk_starline', '描邊星', ORANGE, [{ d: starD(50, 54, 40), s: 'M', w: 2 }], [100, 100]),
-  nk('nk_glint', '十字亮光', MINT, [{ d: glintD(50, 50, 40), s: 'M', w: 1.6 }, { d: dotD(50, 50, 4), f: 'M' }], [100, 100]),
+  nk('nk_heart', '空心愛心', PINK, [{ d: curve(heartPts(50, 44, 70)), s: 'M', w: 2.5 }], [100, 100]),
+  nk('nk_hearts2', '兩顆愛心', RED, [{ d: curve(heartPts(38, 56, 50)) + curve(heartPts(78, 22, 26)), s: 'M', w: 2.4 }], [100, 100]),
+  nk('nk_stars', '彩色小星星', PINK, [{ d: starD(28, 62, 16), f: 'M' }, { d: starD(68, 30, 12), f: RED }, { d: starD(78, 74, 9), f: LIME }, { d: starD(40, 22, 7), f: ORANGE }], [100, 100]),
+  nk('nk_starline', '描邊星', ORANGE, [{ d: starD(50, 54, 40), s: 'M', w: 2.5 }], [100, 100]),
+  nk('nk_glint', '十字亮光', ORANGE, [{ d: glintD(50, 50, 40), s: 'M', w: 2.2 }, { d: dotD(50, 50, 4), f: 'M' }], [100, 100]),
   nk('nk_glints', '三個亮點', SKY, [{ d: glintD(34, 60, 26) + glintD(74, 28, 16) + glintD(78, 78, 10), s: 'M', w: 1.5 }, { d: dotD(34, 60, 3) + dotD(74, 28, 2.2), f: 'M' }], [100, 100]),
-  nk('nk_sparkle', '四芒閃光', LIME, [{ d: 'M50 6Q54 46 94 50Q54 54 50 94Q46 54 6 50Q46 46 50 6Z', s: 'M', w: 1.9 }], [100, 100]),
-  nk('nk_note', '音符', PINK, [{ d: curve([[36, 72], [36, 24], [72, 16], [72, 62]]) + curve(ringPts(28, 74, 9, 7)) + curve(ringPts(64, 64, 9, 7)), s: 'M', w: 1.9 }], [100, 100]),
+  nk('nk_sparkle', '四芒閃光', LIME, [{ d: 'M50 6Q54 46 94 50Q54 54 50 94Q46 54 6 50Q46 46 50 6Z', s: 'M', w: 2.4 }], [100, 100]),
+  nk('nk_note', '音符', PINK, [{ d: curve([[36, 72], [36, 24], [72, 16], [72, 62]]) + curve(ringPts(28, 74, 9, 7)) + curve(ringPts(64, 64, 9, 7)), s: 'M', w: 2.4 }], [100, 100]),
   nk('nk_bang', '驚嘆號兩個', RED, [{ d: curve([[36, 10], [38, 64]]) + curve([[62, 10], [60, 64]]), s: 'M', w: 2.6 }, { d: dotD(38, 82, 4.5) + dotD(60, 82, 4.5), f: 'M' }], [100, 100]),
-  nk('nk_swirl', '螺旋', MINT, [{ d: curve(Array.from({ length: 24 }, (_, i) => { const t = i / 23, a = t * 4.4 * PI, rr = 4 + 36 * t; return [50 + rr * cos(a), 50 + rr * sin(a)]; })), s: 'M', w: 1.9 }], [100, 100]),
-  nk('nk_crown', '小皇冠', YEL, [{ d: curve([[14, 74], [10, 30], [32, 52], [50, 22], [68, 52], [90, 30], [86, 74], [14, 74]]), s: 'M', w: 2 }, { d: dotD(10, 26, 4) + dotD(50, 17, 4) + dotD(90, 26, 4), f: 'M' }], [100, 100]),
-  nk('nk_bolt', '閃電', ORANGE, [{ d: 'M58 6L26 54H48L38 94L76 40H54Z', s: 'M', w: 2 }], [100, 100]),
-  nk('nk_arrowheart', '愛心箭', PINK, [{ d: curve(heartPts(50, 46, 48)), s: 'M', w: 2 }, { d: 'M8 84L92 14M80 14H92V26M8 84L16 70M8 84L22 78', s: RED, w: 1.6 }], [100, 100]),
-  nk('nk_wave', '波浪底線', LIME, [{ d: curve(Array.from({ length: 13 }, (_, i) => [6 + i * 7.3, 20 + (i % 2 ? -8 : 8)])), s: 'M', w: 2 }], [100, 40]),
+  nk('nk_swirl', '螺旋', MINT, [{ d: curve(Array.from({ length: 24 }, (_, i) => { const t = i / 23, a = t * 4.4 * PI, rr = 4 + 36 * t; return [50 + rr * cos(a), 50 + rr * sin(a)]; })), s: 'M', w: 2.4 }], [100, 100]),
+  nk('nk_crown', '小皇冠', YEL, [{ d: curve([[14, 74], [10, 30], [32, 52], [50, 22], [68, 52], [90, 30], [86, 74], [14, 74]]), s: 'M', w: 2.5 }, { d: dotD(10, 26, 4) + dotD(50, 17, 4) + dotD(90, 26, 4), f: 'M' }], [100, 100]),
+  nk('nk_bolt', '閃電', ORANGE, [{ d: 'M58 6L26 54H48L38 94L76 40H54Z', s: 'M', w: 2.5 }], [100, 100]),
+  nk('nk_arrowheart', '愛心箭', PINK, [{ d: curve(heartPts(50, 46, 48)), s: 'M', w: 2.5 }, { d: 'M8 84L92 14M80 14H92V26M8 84L16 70M8 84L22 78', s: RED, w: 1.6 }], [100, 100]),
+  nk('nk_wave', '波浪底線', LIME, [{ d: curve(Array.from({ length: 13 }, (_, i) => [6 + i * 7.3, 20 + (i % 2 ? -8 : 8)])), s: 'M', w: 2.5 }], [100, 40]),
 ];
