@@ -18,10 +18,12 @@ function smallImage(src, maxSide) {
 const d2 = (a, i, c) => { const r = a[i] - c[0], g = a[i + 1] - c[1], b = a[i + 2] - c[2]; return r * r + g * g + b * b; };
 
 // 四邊的顏色分群（k-means，最多 3 群，太少的群丟掉）
-function borderColors(img) {
+// openBottom：主角常常站在照片下緣（人、建築）→ 下緣和兩側下半不當背景
+function borderColors(img, openBottom = false) {
   const { w, h, data } = img, band = Math.max(2, Math.round(Math.min(w, h) * 0.04)), s = [];
   for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
     if (x >= band && x < w - band && y >= band && y < h - band) continue;
+    if (openBottom && y > h * 0.55) continue;
     const i = (y * w + x) * 4;
     s.push([data[i], data[i + 1], data[i + 2]]);
   }
@@ -60,12 +62,12 @@ function otsu(dist, n) {
   return bt;
 }
 // 從四邊往內灌：只灌「像背景」的像素
-function floodFromBorder(w, h, pass) {
+function floodFromBorder(w, h, pass, openBottom = false) {
   const seen = new Uint8Array(w * h), q = new Int32Array(w * h);
   let qh = 0, qt = 0;
   const push = (i) => { if (!seen[i] && pass(i)) { seen[i] = 1; q[qt++] = i; } };
-  for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
-  for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+  for (let x = 0; x < w; x++) { push(x); if (!openBottom) push((h - 1) * w + x); }
+  for (let y = 0; y < (openBottom ? Math.round(h * 0.55) : h); y++) { push(y * w); push(y * w + w - 1); }
   while (qh < qt) {
     const i = q[qh++], x = i % w;
     if (x > 0) push(i - 1);
@@ -117,9 +119,17 @@ function mainBlob(m, w, h) {
 
 // 自動找主角：回傳 { mask, w, h, img } 或 { fail: 'busy' | 'size' }
 export async function autoMask(src, maxSide = 384) {
-  const img = smallImage(src, maxSide), { w, h, data } = img, N = w * h;
-  const bg = borderColors(img);
-  if (!bg.colors.length || bg.spread > 34) return { fail: 'busy' };
+  const img = smallImage(src, maxSide);
+  const r = await autoMaskOnce(img, false);
+  if (!r.fail) return r;
+  // 第二次：下緣不當背景（主角站在照片底部時）
+  const r2 = await autoMaskOnce(img, true);
+  return r2.fail ? r : { ...r2, stats: { ...r2.stats, openBottom: true } };
+}
+async function autoMaskOnce(img, openBottom) {
+  const { w, h, data } = img, N = w * h;
+  const bg = borderColors(img, openBottom);
+  if (!bg.colors.length || bg.spread > 45) return { fail: 'busy', stats: { spread: Math.round(bg.spread) } };
   await tick();
   const dist = new Float32Array(N);
   for (let p = 0, i = 0; p < N; p++, i += 4) {
@@ -127,40 +137,45 @@ export async function autoMask(src, maxSide = 384) {
     for (const c of bg.colors) m = Math.min(m, d2(data, i, c));
     dist[p] = Math.sqrt(m);
   }
-  // 門檻：先用 Otsu；主角太小（<3%）就降低門檻再試一次（夜景、主角很亮很小時 Otsu 會切太高）
+  // 門檻：先用 Otsu；主角那塊太小（<3%）就降低門檻再試（夜景、主角又亮又小時 Otsu 會切太高）
   const T0 = Math.max(otsu(dist, N), bg.spread * 2.2, 18);
-  let T = T0, bgm = floodFromBorder(w, h, (i) => dist[i] < T);
-  for (const T1 of [Math.max(bg.spread * 2.2, 18, T0 * 0.6), Math.max(bg.spread * 1.6, 14, T0 * 0.4)]) {
-    let n = 0; for (let i = 0; i < N; i++) n += bgm[i];
-    if (N - n >= N * 0.04 || T1 >= T) break;
-    T = T1; bgm = floodFromBorder(w, h, (i) => dist[i] < T);
+  const tries = [T0, Math.max(bg.spread * 2.2, 18, T0 * 0.6), Math.max(bg.spread * 1.6, 14, T0 * 0.4)].filter((t, i, a) => !i || t < a[i - 1] - 1);
+  let r = null;
+  for (const T of tries) {
+    r = await segment(T);
+    if (r.blob && r.blob.area >= N * 0.03) break;
   }
-  // 邊緣上有多少像素被當成背景：太少＝背景太花（或主角貼滿邊）
-  let edgeBg = 0, edgeN = 0;
-  for (let x = 0; x < w; x++) { edgeBg += bgm[x] + bgm[(h - 1) * w + x]; edgeN += 2; }
-  for (let y = 0; y < h; y++) { edgeBg += bgm[y * w] + bgm[y * w + w - 1]; edgeN += 2; }
-  const stats = { spread: Math.round(bg.spread), T: Math.round(T), edge: +(edgeBg / edgeN).toFixed(2), n: bg.colors.length };
-  await tick();
-  let fg = new Uint8Array(N);
-  for (let i = 0; i < N; i++) fg[i] = bgm[i] ? 0 : 1;
-  fg = morph(morph(fg, w, h, false), w, h, true); // 開運算：去小雜點
-  fg = morph(morph(fg, w, h, true), w, h, false); // 閉運算：補小縫
-  await tick();
-  const blob = mainBlob(fg, w, h);
-  // 主角那一塊佔所有「不像背景」的像素多少：很低＝到處都是零碎的東西（背景太花）
-  let tot = 0, inMain = 0;
-  for (let i = 0; i < N; i++) if (fg[i]) { tot++; if (blob?.mask[i]) inMain++; }
-  stats.share = +(tot ? inMain / tot : 0).toFixed(2);
-  stats.area = blob ? +(blob.area / N).toFixed(2) : 0;
+  const { blob, stats } = r;
   if (!blob || blob.area < N * 0.03 || blob.area > N * 0.9) return { fail: 'size', stats };
-  // 放寬（第十三版之二）：只要中間有一塊夠大的主角就先給使用者當起點，再拖點修；
-  // 真的到處都是碎塊（主角那塊不到 25%）或那塊不在中間附近才算失敗
-  let sx = 0, sy = 0;
-  for (let i = 0; i < N; i++) if (blob.mask[i]) { sx += i % w; sy += (i / w) | 0; }
-  const off = Math.hypot(sx / blob.area / w - 0.5, sy / blob.area / h - 0.5);
-  stats.off = +off.toFixed(2);
-  if (stats.share < 0.25 || off > 0.35) return { fail: 'busy', stats };
+  // 放寬（第十三版之二）：只要中間附近有一塊夠大的主角，就先給使用者當起點，再拖點修；
+  // 真的到處都是碎塊（主角那塊不到 25%）或那塊不在中間附近，才算失敗
+  if (stats.share < 0.25 || stats.off > 0.35) return { fail: 'busy', stats };
   return { mask: blob.mask, w, h, img, stats };
+
+  async function segment(T) {
+    const bgm = floodFromBorder(w, h, (i) => dist[i] < T, openBottom);
+    let edgeBg = 0, edgeN = 0;
+    for (let x = 0; x < w; x++) { edgeBg += bgm[x] + bgm[(h - 1) * w + x]; edgeN += 2; }
+    for (let y = 0; y < h; y++) { edgeBg += bgm[y * w] + bgm[y * w + w - 1]; edgeN += 2; }
+    const st = { spread: Math.round(bg.spread), T: Math.round(T), edge: +(edgeBg / edgeN).toFixed(2), n: bg.colors.length };
+    await tick();
+    let fg = new Uint8Array(N);
+    for (let i = 0; i < N; i++) fg[i] = bgm[i] ? 0 : 1;
+    fg = morph(morph(fg, w, h, false), w, h, true); // 開運算：去小雜點
+    fg = morph(morph(fg, w, h, true), w, h, false); // 閉運算：補小縫
+    await tick();
+    const b = mainBlob(fg, w, h);
+    // 主角那一塊佔所有「不像背景」的像素多少：很低＝到處都是零碎的東西（背景太花）
+    let tot = 0, inMain = 0, sx = 0, sy = 0;
+    for (let i = 0; i < N; i++) {
+      if (fg[i]) { tot++; if (b?.mask[i]) inMain++; }
+      if (b?.mask[i]) { sx += i % w; sy += (i / w) | 0; }
+    }
+    st.share = +(tot ? inMain / tot : 0).toFixed(2);
+    st.area = b ? +(b.area / N).toFixed(2) : 0;
+    st.off = b && b.area ? +Math.hypot(sx / b.area / w - 0.5, sy / b.area / h - 0.5).toFixed(2) : 1;
+    return { blob: b, stats: st };
+  }
 }
 
 // 魔術棒：從 (x, y)（0~1）灌出相近顏色的一塊，從前景去掉；tol 10–60

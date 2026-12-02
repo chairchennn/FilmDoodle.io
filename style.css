@@ -2160,3 +2160,13 @@ details.cute-group summary { color: var(--ink-2); }
 @media (min-width: 900px) { .paper-colors { grid-template-columns: repeat(12, 1fr); gap: 4px; } .paper-shapes { grid-template-columns: repeat(6, 1fr); } }
 @media (max-width: 899px) { .paper-shapes { grid-template-columns: repeat(6, 1fr); } .paper-shapes canvas { width: 40px; height: 40px; } }
 @media (min-width: 900px) { .paper-colors { grid-template-columns: repeat(8, 1fr); gap: 6px; } }
+/* 手機：剪的區域至少 400px——形狀一排橫捲、下方區再緊一點 */
+@media (max-width: 899px) {
+  .cut-shapes { display: flex; overflow-x: auto; scrollbar-width: none; gap: 4px; padding-bottom: 2px; }
+  .cut-shapes::-webkit-scrollbar { display: none; }
+  .cut-shapes button { flex: none; width: 52px; }
+  .cut-top { padding-top: calc(2px + env(safe-area-inset-top, 0px)); padding-bottom: 2px; }
+  .cut-bottom { padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .cut-auto-row .slider { min-height: 40px; }
+  #autoNote { font-size: 11.5px; line-height: 1.35; }
+}

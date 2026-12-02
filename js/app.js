@@ -10,7 +10,7 @@ import {
   FRAMES, FRAME_COLORS, FREE_RATIO_FRAMES, cropAspect, computeCrop, layoutFrame, drawFrameBack, drawFrameFront, photoClip,
 } from './frames.js';
 import { TAPE_SHAPES, TAPE_PATTERNS, TAPE_COLORS, TAPE_MATERIALS, TAPE_MATERIAL_COLORWAYS, TAPE_SHAPE_GROUPS, TAPE_PATTERN_GROUPS, tapeOf, tapeAspect, drawTape } from './tape.js';
-import { PAPER_COLORS, PAPER_MATERIALS, PAPER_MATERIAL_DEFAULT_COLOR, PAPER_EDGES, PAPER_DEFAULT, paperColorOf, drawPaper as drawColorPaper } from './paper.js';
+import { PAPER_COLORS, PAPER_MATERIALS, PAPER_MATERIAL_DEFAULT_COLOR, PAPER_EDGES, PAPER_DEFAULT, paperColorOf, drawPaper as drawColorPaper, paperOutline } from './paper.js';
 import { STICKERS, CATEGORIES, HIDDEN_CATS, HIDDEN_IDS, PALETTE, drawStickerDef, stickerBox, isRecolorable } from './stickers.js';
 import { FOUR_LAYOUTS, PAPERS, fourLayout, drawPaper, drawPaperFront, cellCrop } from './fourcut.js';
 import { readPhotoDate } from './exif.js';
@@ -475,6 +475,27 @@ function paperGeom(cut) {
   return r;
 }
 const paperPts = (cut) => paperGeom(cut).pts;
+// 色紙點選：用剪下後實際的外框（paperOutline，含剪刀邊／手撕邊），形狀外面的空白點不到；每片快取一份
+const paperOutlineCache = new Map();
+function paperHit(st, x, y, g, pad) {
+  const key = JSON.stringify([st.cut?.shape, st.cut?.ctrl, st.edge, st.cut?.seed, Math.round(g.w), Math.round(g.h)]);
+  let poly = paperOutlineCache.get(key);
+  if (!poly) {
+    poly = paperOutline(paperPts(st.cut), g.w, g.h, { edge: st.edge || 'scissor', seed: st.cut?.seed ?? st.uid ?? 1, unit: lastL ? Math.min(lastL.pw, lastL.ph) : Math.max(g.w, g.h) * 4 });
+    paperOutlineCache.set(key, poly);
+    if (paperOutlineCache.size > 120) paperOutlineCache.delete(paperOutlineCache.keys().next().value);
+  }
+  const u = (st.flip ? -x : x) / g.w + 0.5, v = y / g.h + 0.5, pu = pad / g.w, pv = pad / g.h;
+  const inside = (px, py) => {
+    let c = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i], [xj, yj] = poly[j];
+      if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  };
+  return inside(u, v) || inside(u + pu, v) || inside(u - pu, v) || inside(u, v + pv) || inside(u, v - pv);
+}
 function drawSticker(ctx, st, L) {
   const g = stickerGeom(st, L);
   ctx.save();
@@ -1099,7 +1120,7 @@ function brushAt(p) {
     const st = state.stickers[i];
     if (st.kind !== brush.kind || st.uid === brush.from) continue;
     const { x, y, g } = toLocal(st, p), pad = (coarse ? 12 : 6) * pxPerCss();
-    if (Math.abs(x) <= g.w / 2 + pad && Math.abs(y) <= g.h / 2 + pad) hit = st;
+    if (Math.abs(x) <= g.w / 2 + pad && Math.abs(y) <= g.h / 2 + pad && (st.kind !== 'paper' || paperHit(st, x, y, g, pad))) hit = st;
   }
   if (!hit) { endBrush(); return; } // 點空白＝結束
   commitHistory();
@@ -1115,7 +1136,7 @@ function hitSticker(p, glued = false) {
     const st = state.stickers[i];
     if (!!st.glued !== glued) continue;
     const { x, y, g } = toLocal(st, p);
-    if (Math.abs(x) <= g.w / 2 + pad && Math.abs(y) <= g.h / 2 + pad) return st;
+    if (Math.abs(x) <= g.w / 2 + pad && Math.abs(y) <= g.h / 2 + pad && (st.kind !== 'paper' || paperHit(st, x, y, g, pad))) return st;
   }
   return null;
 }
