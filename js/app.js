@@ -4,7 +4,7 @@ import {
   formatDate, dateStampBox, drawDateStamp,
   applySoften, applyHalation, applyLightLeak, applyVignette, applyGrain, applyDust,
 } from './film.js';
-import { DOODLE_PRESETS, DOODLE_SECTIONS, LAYOUTS, PACKS, COUNT_MIN, COUNT_MAX, OVERLAY_COUNT, generateDoodles } from './doodles.js';
+import { DOODLE_PRESETS, DOODLE_SECTIONS, LAYOUTS, PACKS, COUNT_MIN, COUNT_MAX, OVERLAY_COUNT, generateDoodles, amountsFor } from './doodles.js';
 import { drawOverlay } from './overlay.js';
 import {
   FRAMES, FRAME_COLORS, FREE_RATIO_FRAMES, cropAspect, computeCrop, layoutFrame, drawFrameBack, drawFrameFront, photoClip,
@@ -553,9 +553,41 @@ function doodleItems() {
   const d = state.doodle;
   if (d.preset === 'none' || !hasContent()) return [];
   const aspect = photoAspect(), avoid = dateBoxNorm();
-  const key = JSON.stringify([d, aspect, avoid]);
-  if (doodleCache.key !== key) doodleCache = { key, items: generateDoodles(d, aspect, avoid) };
+  const lum = photoLum();
+  const key = JSON.stringify([d, aspect, avoid, lum.key]);
+  if (doodleCache.key !== key) doodleCache = { key, items: generateDoodles(d, aspect, avoid, lum.at) };
   return doodleCache.items;
+}
+// 第十三版：照片縮到 32×32 的亮度，給塗鴉框挑看得清楚的顏色（lumAt(x, y)，x、y 是照片 0~1）
+let lumCache = { key: '', at: null };
+function photoLum() {
+  const four = state.mode === 'four';
+  const key = four ? JSON.stringify(['4', state.four.ver, state.four.layout, state.four.photos.map((p) => p?.t || 0)])
+    : JSON.stringify(['1', state.srcVersion, state.frame.id, state.frame.ratio, state.frame.crop]);
+  if (lumCache.key === key) return lumCache;
+  const N = 32, c = makeCanvas(N, N), x = c.getContext('2d', { willReadFrequently: true });
+  x.fillStyle = '#f4eedf'; x.fillRect(0, 0, N, N);
+  try {
+    if (four) {
+      const L = fourLayout(state.four.layout);
+      L.cells.forEach((cell, i) => {
+        const ph = state.four.photos[i], img = ph?.thumb;
+        if (!img) return;
+        const cr = xfCrop(img.width, img.height, L.aspect, ph.t), dx = (cell.x / L.W) * N, dy = (cell.y / L.H) * N, dw = (cell.w / L.W) * N, dh = (cell.h / L.H) * N;
+        x.save(); x.translate(dx, dy);
+        if (cr.xf) drawXf(x, img, dw, dh, cr.xf); else x.drawImage(img, cr.x, cr.y, cr.w, cr.h, 0, 0, dw, dh);
+        x.restore();
+      });
+    } else if (state.thumb) {
+      const img = state.thumb, cr = xfCrop(img.width, img.height, cropAspect(state.frame.id, img.width, img.height, state.frame.ratio), state.frame.crop);
+      if (cr.xf) drawXf(x, img, N, N, cr.xf); else x.drawImage(img, cr.x, cr.y, cr.w, cr.h, 0, 0, N, N);
+    }
+  } catch { /* 算不出來就當作淺色背景 */ }
+  const d = x.getImageData(0, 0, N, N).data, g = new Float32Array(N * N);
+  for (let i = 0; i < N * N; i++) g[i] = (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) / 255;
+  const at = (px, py) => g[Math.min(N - 1, Math.max(0, Math.floor(py * N))) * N + Math.min(N - 1, Math.max(0, Math.floor(px * N)))];
+  lumCache = { key, at };
+  return lumCache;
 }
 const overlayKind = () => DOODLE_PRESETS.find((p) => p.id === state.doodle.preset)?.overlay || null;
 function doodleOverlay() {
@@ -611,7 +643,7 @@ function doodleLayer(w, h) {
   const overlay = doodleOverlay();
   if (!overlay) return null;
   // 包含塗鴉框的全部設定與日期：整體畫面款式不會經過 doodleItems，只看 doodleCache 會拿到舊的一層
-  const key = JSON.stringify([state.doodle, state.date, state.mode, w, h, state.glow, textFontsKey()]);
+  const key = JSON.stringify([state.doodle, state.date, state.mode, w, h, state.glow, textFontsKey(), photoLum().key]);
   if (layerCache.key !== key) {
     if (layerCache.canvas) layerCache.canvas.width = 0;
     const c = makeCanvas(w, h);
@@ -2257,11 +2289,11 @@ function countRange() {
   const ov = overlayKind();
   return ov ? OVERLAY_COUNT[ov] : [COUNT_MIN, COUNT_MAX];
 }
+// 少／中／多：每一款塗鴉框自己的數字（doodles.js 的 amountsFor），夾在可調範圍裡
 function amountOf(id) {
-  const [mn, mx] = countRange();
-  if (overlayKind() === 'printgrid') return { few: 4, mid: 8, many: 12 }[id]; // 美術總監：方格不能蓋過畫面 30%
-  if (overlayKind()) return id === 'few' ? mn : id === 'many' ? mx : Math.round((mn + mx) / 2);
-  return { few: 6, mid: 12, many: 20 }[id];
+  const [mn, mx] = countRange(), a = amountsFor(state.doodle.preset);
+  const v = a[{ few: 0, mid: 1, many: 2 }[id]] ?? a[1];
+  return Math.min(mx, Math.max(mn, v));
 }
 function selectDoodle(id) {
   const p = DOODLE_PRESETS.find((x) => x.id === id);
