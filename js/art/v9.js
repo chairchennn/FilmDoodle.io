@@ -1130,7 +1130,7 @@ export const PACKS_V9 = {
   },
   // 蠟筆貓咪（第十三版整套重畫，素材在 art/cats13.js）：大小差不到 1.9 倍（參考圖 28），站姿貓腳踩底邊，旋轉很小
   cats: {
-    name: '蠟筆貓咪', glow: 0, noGlow: true, maxRot: 0.12, areaSize: true, bleed: 0.12,
+    name: '蠟筆貓咪', glow: 0, noGlow: true, maxRot: 0.12, areaSize: true, inside: true,
     sizes: { small: [0.16, 0.19], medium: [0.19, 0.23], large: [0.23, 0.28] },
     colors: ['#CB8875', '#D9B04A', '#A6B58A', '#A99BC5', '#6F8FC4', '#E7A3B3', '#8B5B3F', '#65645D', '#B4C85A'], recolor: 0.75, contrast: true,
     anchors: Object.fromEntries(['c13_walk', 'c13_sniff', 'c13_trot', 'c13_arch', 'c13_stripewalk', 'c13_lookback', 'c13_pounce', 'c13_peek'].map((id) => [id, 'bottom'])),

@@ -400,8 +400,8 @@ export function drawCatCrayonDef(ctx, def, color, strokeScale = 1, seed = 1) {
     ctx.save();
     ctx.translate(ox, oy);
     ctx.clip(path);
-    // 很淡的一層底色，留白處不會是死白
-    ctx.globalAlpha = ga * 0.22; ctx.fillStyle = c; ctx.fill(path);
+    // 底：很淡的紙白＋一點顏色（參考圖 22 沒塗到的地方是紙的顏色）
+    ctx.globalAlpha = ga * 0.9; ctx.fillStyle = mixHex(c, '#FBF7EE', 0.62); ctx.fill(path); // 沒塗到的地方是紙白（在照片上也看得清楚）
     // 順長軸來回塗
     const { cx, cy, ang } = axisOf(P), ca = cos(ang), sa = sin(ang);
     const uv = P.map(([x, y]) => [(x - cx) * ca + (y - cy) * sa, -(x - cx) * sa + (y - cy) * ca]);

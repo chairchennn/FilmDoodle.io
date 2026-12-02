@@ -58,7 +58,7 @@ export const PACKS = {
   // 奶油貼紙（第八版）：象牙紙底＋玫瑰色細線的色鉛筆貼紙；'M' 換成色票的低飽和色
   cream: {
     name: '奶油貼紙', glow: 0, noGlow: true, lw: 0.0034,
-    sizes: { small: [0.085, 0.105], medium: [0.105, 0.13], large: [0.15, 0.19] }, bleed: 0.15,
+    sizes: { small: [0.085, 0.105], medium: [0.105, 0.13], large: [0.15, 0.19] }, inside: true,
     colors: ['#D69C98', '#CB8875', '#A99BC5', '#9CB9D0', '#A6B58A', '#E3C77E'], recolor: 0.35,
     small: { cr_dotheart: 1.2, cr_sparkle: 1.2, cr_cross: 1, cr_flower4: 1.2, cr_candy: 0.8, cr_twinstar: 1, cr_button: 1, cr_drop: 1, cr_star5: 1, cr_clover: 0.8, cr_cutheart: 0.8 },
     medium: {
@@ -142,7 +142,7 @@ export const PACKS = {
   // 法式手繪（第九版）：細墨線＋朱紅／粉藍套色（style: 'ink'，參考圖 27 的畫法、29 的剪紙底）；'M' 是主色版
   // 審查後：不放地標，改成生活小物；大小差距不到 2 倍（參考圖 28）
   french: {
-    name: '法式手繪', glow: 0, noGlow: true, lw: 0.011, largeExtra: 0, bleed: 0.15,
+    name: '法式手繪', glow: 0, noGlow: true, lw: 0.011, largeExtra: 0, inside: true,
     sizes: { small: [0.1, 0.12], medium: [0.12, 0.14], large: [0.15, 0.17] },
     colors: ['#E8553A', '#86B4E3'], recolor: 0.35,
     small: { fi_croissant: 1, fi_macaron: 1, fi_beret: 1, fi_stamp: 1, fi_pigeon: 1, fi_coffee: 0.8, fi_paris: 0.8, fi_cafe: 0.8, fi_letter: 0.8, fi_perfume: 0.8, fi_key: 1 },
@@ -169,7 +169,7 @@ export const PACKS = {
   },
   // Y2K（第八版）：褪色的孔版印刷感
   y2k: {
-    name: 'Y2K', glow: 0, noGlow: true, bleed: 0.15, lw: 0.0034,
+    name: 'Y2K', glow: 0, noGlow: true, inside: true, lw: 0.0034,
     small: { y2k_glitter: 1.4, y2k_bolt: 1, y2k_cherry: 1, y2k_daisy: 1, y2k_cursor: 0.8, y2k_heartlock: 0.8, y2k_lipgloss: 0.8, y2k_orbit: 0.8, y2k_flowerpower: 0.8 },
     medium: {
       y2k_flip: 1, y2k_cd: 1, y2k_planet: 1, y2k_butterfly: 1, y2k_chromestar: 1, y2k_chromeheart: 1, y2k_checkheart: 1, y2k_mp3: 1,
@@ -307,12 +307,17 @@ export function generateDoodles(o, aspect, avoidBox = null, lumAt = null) {
   // 「最佳候選」取樣：找幾個合格位置，挑離其他塗鴉最遠的 → 平均、留白
   // tol：允許和別的塗鴉稍微重疊的比例（只在重新安置時用）
   const bleed = pack.bleed ?? 0.45;
+  // 第十三版：inside（剪紙、貼紙、貓）＝整張圖都在照片裡，不被邊切掉；用圖實際的寬高算邊距
+  let box = [1, 1];
+  const marg = (size) => pack.inside
+    ? [Math.min(0.45, (size * box[0] * 0.5 + 0.01) / sx), Math.min(0.45, (size * box[1] * 0.5 + 0.01) / sy)]
+    : [Math.min(0.45, (size * bleed) / sx), Math.min(0.45, (size * bleed) / sy)];
   let wantHalf = null; // 「上下」排列：前四個上下輪流放，數量少時天空也一定有圖案
   // 第十三版：位置用「每一格自己的亂數」——間距滑桿改變時，同一組圖案、同樣的候選位置，只是最小距離不同（不會整個重排）
   let slotRand = r;
   const tryPlace = (size, region, rand = slotRand, tol = 0, tries = 160) => {
     const rad = (size / 2) * 0.82, rad1 = rad; // 間距不影響排的位置（之後再鬆開／收緊）
-    const mx = Math.min(0.45, (size * bleed) / sx), my = Math.min(0.45, (size * bleed) / sy);
+    const [mx, my] = marg(size);
     let best = null, bestGap = -Infinity;
     for (let k = 0; k < Math.min(tries, 90); k++) {
       const x = region ? region.x0 + rand() * (region.x1 - region.x0) : mx + rand() * (1 - 2 * mx);
@@ -360,6 +365,7 @@ export function generateDoodles(o, aspect, avoidBox = null, lumAt = null) {
       if (pack.kao) {
         // 顏文字：高度 h，寬度大約是字數 × 0.62h
         const h = (lo + r() * (hi - lo)) * scale, len = [...id].length, size = Math.max(h, h * 0.62 * len);
+        box = [1, 1];
         const pos = tryPlace(size);
         if (!pos) { tried.add(id); continue; }
         used.set(id, (used.get(id) || 0) + 1);
@@ -376,6 +382,7 @@ export function generateDoodles(o, aspect, avoidBox = null, lumAt = null) {
       if (pack.areaSize) { const ar = Math.max(vw, vh) / Math.min(vw, vh); size *= ar > 1.6 ? 1.2 : ar < 1.25 ? 0.9 : 1; }
       const anchor = pack.anchors?.[id];
       wantHalf = o.layout === 'band' && !anchor && slots.length < 4 ? (slots.length % 2 ? 'bottom' : 'top') : null;
+      box = [vw / Math.max(vw, vh), vh / Math.max(vw, vh)];
       let pos = anchor === 'bottom' ? placeBottom(size, vh, vw) : tryPlace(size);
       if (!pos && wantHalf) { wantHalf = null; pos = tryPlace(size); }
       wantHalf = null;
@@ -398,17 +405,20 @@ export function generateDoodles(o, aspect, avoidBox = null, lumAt = null) {
   //   每一對鄰居的目標距離＝(半徑和) × 間距；太近就推開、（間距 < 1 時）太遠就往最近的鄰居靠一點。位置不會跑進中間主角那一塊。
   if (sp !== 1 && slots.length > 1) {
     const S2 = slots.filter((sl) => !sl.anchor);
+    // 每個圖案在「間距 1」時離最近鄰居的距離 → 目標距離＝它 × 間距
+    const d0 = new Map(slots.map((a) => [a, Math.min(...slots.filter((b) => b !== a).map((b) => Math.hypot(a.spot.X - b.spot.X, a.spot.Y - b.spot.Y)))]));
     for (let it = 0; it < 40; it++) {
       for (const a of S2) {
         let fx = 0, fy = 0, near = null, nd = Infinity;
         for (const b of slots) {
           if (a === b) continue;
-          const dx = a.spot.X - b.spot.X, dy = a.spot.Y - b.spot.Y, d = Math.hypot(dx, dy) || 1e-3, T = (a.spot.rad1 + b.spot.rad1) * sp * 1.15;
-          if (d < T) { fx += (dx / d) * (T - d) * 0.5; fy += (dy / d) * (T - d) * 0.5; }
-          if (d - T < nd) { nd = d - T; near = [dx / d, dy / d, d, T]; }
+          const dx = a.spot.X - b.spot.X, dy = a.spot.Y - b.spot.Y, d = Math.hypot(dx, dy) || 1e-3, T = Math.min(d0.get(a), d0.get(b)) * sp;
+          if (d < T) { fx += (dx / d) * (T - d) * 0.3; fy += (dy / d) * (T - d) * 0.3; }
+          if (d < nd) { nd = d; near = [dx / d, dy / d, d, T]; }
         }
-        if (sp < 1 && near && near[2] > near[3]) { fx -= near[0] * (near[2] - near[3]) * 0.08; fy -= near[1] * (near[2] - near[3]) * 0.08; }
-        const mx = Math.min(0.45, (a.size * bleed) / sx), my = Math.min(0.45, (a.size * bleed) / sy);
+        if (sp < 1 && near && near[2] > near[3]) { fx -= near[0] * (near[2] - near[3]) * 0.15; fy -= near[1] * (near[2] - near[3]) * 0.15; }
+        box = a.vw ? [a.vw / Math.max(a.vw, a.vh), a.vh / Math.max(a.vw, a.vh)] : [1, 1];
+        const [mx, my] = marg(a.size);
         const nx = Math.min(1 - mx, Math.max(mx, (a.spot.X + fx) / sx)), ny = Math.min(1 - my, Math.max(my, (a.spot.Y + fy) / sy));
         if (fn(nx, ny, sx, sy) < 0.25) continue; // 不推進主角那一塊
         a.spot.X = nx * sx; a.spot.Y = ny * sy; a.item.x = nx; a.item.y = ny;
@@ -427,6 +437,7 @@ export function generateDoodles(o, aspect, avoidBox = null, lumAt = null) {
       let pos = null, k = 1;
       for (const [shrink, tol] of [[1, 0], [0.85, 0], [0.85, 0.25], [0.75, 0.4], [0.7, 0.6]]) {
         const size = sl.size * shrink;
+        box = sl.vw ? [sl.vw / Math.max(sl.vw, sl.vh), sl.vh / Math.max(sl.vw, sl.vh)] : [1, 1];
         pos = sl.anchor === 'bottom' ? placeBottom(size, sl.vh, sl.vw, r2, tol) : tryPlace(size, undefined, r2, tol, 400);
         if (pos) { k = shrink; break; }
       }

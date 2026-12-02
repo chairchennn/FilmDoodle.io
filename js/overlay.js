@@ -133,7 +133,9 @@ export function drawOverlay(kind, ctx, W, H, o, date) {
       });
     };
     const motifs = [];
-    const main = draw();
+    // 主株一定要有花頭（只有葉子的放在小枝）
+    const flowers = grow.filter((m) => m.parts.some((p) => p.accent === true));
+    const main = flowers[Math.floor(r() * flowers.length)] || draw();
     let size = sizeOf(hMain), wMain = hMain * 100 / 140, mx = xIn(left, wMain, 0.18), my = 1 - (hMain * 0.47) / H;
     for (let t = 0; t < 5 && headsIn(main, mx, my, size, 0, !left); t++) { hMain *= 0.88; size = sizeOf(hMain); wMain = hMain * 100 / 140; mx = xIn(left, wMain, 0.18); my = 1 - (hMain * 0.47) / H; }
     motifs.push({ def: main, x: mx, y: my, size, flip: !left });
