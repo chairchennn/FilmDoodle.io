@@ -206,6 +206,9 @@ const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 let toastTimer = 0;
 function toast(msg, action) {
   const t = $('#toast');
+  // 開著的對話框（剪下視窗等）在最上層：提示要放進對話框裡才看得到、點得到
+  const host = document.querySelector('dialog[open]') || document.body;
+  if (t.parentElement !== host) host.append(t);
   t.textContent = msg;
   if (action?.label) {
     const b = document.createElement('button');
