@@ -2159,3 +2159,4 @@ details.cute-group summary { color: var(--ink-2); }
 .paper-edit .hint { margin: 0; flex: 1; font-weight: 700; }
 @media (min-width: 900px) { .paper-colors { grid-template-columns: repeat(12, 1fr); gap: 4px; } .paper-shapes { grid-template-columns: repeat(6, 1fr); } }
 @media (max-width: 899px) { .paper-shapes { grid-template-columns: repeat(6, 1fr); } .paper-shapes canvas { width: 40px; height: 40px; } }
+@media (min-width: 900px) { .paper-colors { grid-template-columns: repeat(8, 1fr); gap: 6px; } }

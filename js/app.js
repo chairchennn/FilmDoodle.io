@@ -912,7 +912,7 @@ function select(id) {
   tapeEditUid = sk?.kind === 'tape' && !addingTape ? id : null;
   paperEditUid = sk?.kind === 'paper' && !addingPaper ? id : null;
   if (state.tool === 'tape') buildTapeUI();
-  if (state.tool === 'paper' && isOpen('tool')) buildPaperUI();
+  if (state.tool === 'paper' && isOpen('tool')) buildColorPaperUI();
   updateStickerBar();
   syncGlueUI();
   renderLayers();
@@ -1007,7 +1007,7 @@ $('#stickerBar').addEventListener('click', (e) => {
     case 'color':
       if (st.kind === 'paper') { // 色紙的「顏色」＝打開色紙面板改這一張
         paperEditUid = st.uid;
-        if (!(state.tool === 'paper' && isOpen('tool'))) togglePane('paper'); else buildPaperUI();
+        if (!(state.tool === 'paper' && isOpen('tool'))) togglePane('paper'); else buildColorPaperUI();
         break;
       }
       if (st.kind === 'tape') {
@@ -1817,7 +1817,7 @@ function setPanel(open, w = 'main') {
   // 手機一次只開一個（底部面板）
   if (open && isPhone()) $('#app').dataset[WINS[w === 'main' ? 'tool' : 'main'].attr] = 'closed';
   markSelected();
-  if (open) { placeWin(w); raiseWin(w); if (w === 'tool' && state.tool === 'glue') renderLayers(); if (w === 'tool' && state.tool === 'tape') buildTapeUI(); if (w === 'tool' && state.tool === 'paper') buildPaperUI(); }
+  if (open) { placeWin(w); raiseWin(w); if (w === 'tool' && state.tool === 'glue') renderLayers(); if (w === 'tool' && state.tool === 'tape') buildTapeUI(); if (w === 'tool' && state.tool === 'paper') buildColorPaperUI(); }
   $(WINS[w].id).dataset.min = 'false';
   fitView();
   syncAdjustUI();
@@ -3159,11 +3159,11 @@ function finishPaperCut() {
   }
   addSticker({ kind: 'paper', color: cut.paper.color, material: cut.paper.material, edge: cut.paper.edge, cut: info, a: g.a, size: Math.max(0.12, Math.min(0.6, 0.45 * g.box)) });
 }
-function buildPaperUI() {
+function buildColorPaperUI() {
   if (!$('#paperColors')) return;
   const ed = paperEditing();
   if (ed) Object.assign(state.paper, { color: ed.color, material: ed.material, edge: ed.edge || 'scissor' });
-  const apply = () => { const st = paperEditing(); if (st) { Object.assign(st, { color: state.paper.color, material: state.paper.material, edge: state.paper.edge }); renderLayers(); requestRender(); } buildPaperUI(); savePrefs(); };
+  const apply = () => { const st = paperEditing(); if (st) { Object.assign(st, { color: state.paper.color, material: state.paper.material, edge: state.paper.edge }); renderLayers(); requestRender(); } buildColorPaperUI(); savePrefs(); };
   buildSwatches($('#paperColors'), PAPER_COLORS.map((c) => c.hex), state.paper.color, (c) => { state.paper.color = c; apply(); });
   $$('#paperColors .swatch').forEach((b) => { const pc = paperColorOf(b.getAttribute('aria-label')); b.setAttribute('aria-label', pc.name); b.title = pc.name; });
   const chipsOf = (box, list, cur, onPick) => {
@@ -3208,7 +3208,7 @@ $('#btnPaperCut')?.addEventListener('click', () => {
   openCut({ paper: { ...state.paper } });
 });
 $('#btnPaperBrush')?.addEventListener('click', () => { const st = paperEditing(); if (st) startBrush(st); });
-$('#btnPaperNew')?.addEventListener('click', () => { paperEditUid = null; select(null); buildPaperUI(); });
+$('#btnPaperNew')?.addEventListener('click', () => { paperEditUid = null; select(null); buildColorPaperUI(); });
 
 // ---------------------------------------------------------------- 膠水：把貼圖黏好（點照片不會再選到、拖動）
 function glueState() {
