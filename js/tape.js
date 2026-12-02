@@ -26,19 +26,34 @@ const rgba = (c, a) => { const [r, g, b] = hexRgb(c); return `rgba(${r},${g},${b
 // =====================================================================
 // 1. 貼法與形狀
 // =====================================================================
+// group：'strip' 長條（貼法）、'shape' 造型（拼貼用的小片）
 export const TAPE_SHAPES = [
-  { id: 'strip', name: '長條直撕', ratio: 0.27 },
-  { id: 'short', name: '短截撕邊', ratio: 0.42 },
-  { id: 'slant', name: '斜剪兩端', ratio: 0.3 },
-  { id: 'pinch', name: '中間皺一折', ratio: 0.4 },
-  { id: 'crumple', name: '整條揉皺', ratio: 0.36 },
-  { id: 'double', name: '兩張疊貼', ratio: 0.46 },
-  { id: 'thin', name: '細長條', ratio: 0.13 },
-  { id: 'block', name: '寬短方塊', ratio: 0.62 },
-  { id: 'curl', name: '捲起一角', ratio: 0.32 },
+  { id: 'strip', name: '長條直撕', ratio: 0.27, group: 'strip' },
+  { id: 'short', name: '短截撕邊', ratio: 0.42, group: 'strip' },
+  { id: 'slant', name: '斜剪兩端', ratio: 0.3, group: 'strip' },
+  { id: 'notch', name: '燕尾剪', ratio: 0.27, group: 'strip' },
+  { id: 'pinking', name: '花邊剪', ratio: 0.3, group: 'strip' },
+  { id: 'pinch', name: '中間皺一折', ratio: 0.4, group: 'strip' },
+  { id: 'crumple', name: '整條揉皺', ratio: 0.36, group: 'strip' },
+  { id: 'double', name: '兩張疊貼', ratio: 0.46, group: 'strip' },
+  { id: 'fold', name: '對折包邊', ratio: 0.42, group: 'strip' },
+  { id: 'curl', name: '捲起一角', ratio: 0.32, group: 'strip' },
+  { id: 'thin', name: '細長條', ratio: 0.13, group: 'strip' },
+  { id: 'hair', name: '髮絲細條', ratio: 0.06, group: 'strip' },
+  { id: 'block', name: '寬短方塊', ratio: 0.62, group: 'strip' },
+  { id: 'triangle', name: '三角片', ratio: 0.8, group: 'shape' },
+  { id: 'corner', name: '相片角', ratio: 1, group: 'shape' },
+  { id: 'pennant', name: '三角旗', ratio: 0.9, group: 'shape' },
+  { id: 'dot', name: '圓點貼', ratio: 1, group: 'shape' },
+  { id: 'heart', name: '愛心', ratio: 0.9, group: 'shape' },
+  { id: 'shard', name: '撕小片', ratio: 0.72, group: 'shape' },
+  { id: 'confetti', name: '小碎塊', ratio: 0.62, group: 'shape' },
+  { id: 'cross', name: '交叉 X', ratio: 0.8, group: 'shape' },
 ];
 export const tapeAspect = (shape) => (TAPE_SHAPES.find((s) => s.id === shape) || TAPE_SHAPES[0]).ratio;
 export const TAPE_RATIO = 0.27; // 舊介面：長條的高／寬
+export const TAPE_SHAPE_GROUPS = [['strip', '長條'], ['shape', '造型']];
+const CUSTOM_SHAPES = new Set(['triangle', 'corner', 'pennant', 'dot', 'heart', 'shard', 'chip']);
 
 // =====================================================================
 // 2. 材質
@@ -56,6 +71,7 @@ const MAT = {
   cotton: { alpha: 0.9, kd: 0.9, ks: 0.02, sh: 6, calm: true, noise: 0.022, ns: 0.75, end: 'fray', fab: 'gauze', shadow: 0.14, fringe: 0.07, edgeFray: 0.6, wavy: true }, // 紗布（舊 id 沿用）
   seersucker: { alpha: 1, kd: 1.1, ks: 0.04, sh: 6, noise: 0.004, ns: 0.4, end: 'fray', fab: 'seer', pucker: true, shadow: 0.22, fringe: 0.04 },
   burlap: { alpha: 0.97, kd: 0.9, ks: 0.02, sh: 5, noise: 0.008, ns: 0.4, end: 'fray', fab: 'burlap', shadow: 0.22, fringe: 0.13, edgeFray: 1 },
+  mesh: { alpha: 1, kd: 0.8, ks: 0.02, sh: 5, calm: true, noise: 0.01, ns: 0.6, end: 'fray', fab: 'mesh', shadow: 0.2, fringe: 0.12, edgeFray: 0.9, wavy: true, frayAmp: 0.6 }, // 粗紗網格（圖 35 黃、綠）：線之間是空的
   cloth: { alpha: 1, kd: 0.85, ks: 0.25, sh: 10, metal: 0.1, noise: 0.012, ns: 0.3, end: 'pinked', tex: 'scrim', shadow: 0.28 },
 };
 // 材質建議配色（[底色, 花紋色]）：選了這個材質時，介面可以把它們排在配色最前面／當預設
@@ -63,12 +79,13 @@ export const TAPE_MATERIAL_COLORWAYS = {
   velvet: [['#7d8a2e', '#e9dfc4'], ['#7a2a35', '#f0d9c8'], ['#c9962e', '#5a4020'], ['#3f4a5c', '#e9dfc4']],
   seersucker: [['#f6f1e6', '#8fb3e0'], ['#f6f1e6', '#e58f9b'], ['#f6f1e6', '#93ad6e']],
   burlap: [['#e7b9b3', '#b8665c'], ['#cfb48a', '#7a5636'], ['#a9b98a', '#5f6a3a']],
+  mesh: [['#efd77a', '#c9a93a'], ['#b4c85a', '#7f9a3a'], ['#f6f1e4', '#c9bfa8']],
   linen: [['#ece6d8', '#8a7a62'], ['#d9cbb0', '#6d5a40'], ['#c9d3d6', '#5b6a70']],
   cotton: [['#f1ead8', '#93bf4b'], ['#f6f1e4', '#e58f9b'], ['#f1ead8', '#8fb3e0']],
 };
 export const TAPE_MATERIALS = [
   ['washi', '和紙'], ['paper', '紙'], ['silk', '絲綢'], ['satin', '緞面'], ['plastic', '塑膠'],
-  ['velvet', '燈芯絨'], ['linen', '亞麻'], ['cotton', '紗布'], ['seersucker', '泡泡紗'], ['burlap', '粗麻布'], ['cloth', '布膠帶'],
+  ['velvet', '燈芯絨'], ['linen', '亞麻'], ['cotton', '紗布'], ['seersucker', '泡泡紗'], ['burlap', '粗麻布'], ['mesh', '粗紗網'], ['cloth', '布膠帶'],
 ];
 
 // =====================================================================
@@ -79,33 +96,51 @@ const pat = (id, name, kind, colorways, extra = {}) => ({
   id, name, kind, pattern: kind, colors: colorways[0], colorways, color: colorways[0][0], ink: colorways[0][1] || colorways[0][0], ...extra,
 });
 export const TAPE_PATTERNS = [
-  pat('tp_plain', '素色', 'plain', [['#efe3cb', '#f2c230'], ['#f2c230', '#efe3cb'], ['#6fa6c9', '#efe3cb'], ['#b8322f', '#f2c4c0'], ['#93bf4b', '#efe3cb'], ['#3fa9d5', '#f2c230'], ['#ef69a8', '#f6d9e6'], ['#a8bf7e', '#efe3cb'], ['#cfe0ea', '#f2c4c0'], ['#f3c6c4', '#cfe0ea'], ['#d877c4', '#f2c230'], ['#4a4b50', '#f3d77a']]),
-  pat('tp_clear', '霧面透明', 'plain', [['#ffffff', '#f2c230'], ['#e9f3f7', '#ffffff'], ['#fff4e0', '#ffffff'], ['#f7e6ee', '#ffffff']], { alpha: 0.55 }),
-  pat('tp_dots', '大圓點', 'dots', [['#ef7b6d', '#fbf6ee'], ['#f2c94c', '#fbf6ee'], ['#f4a742', '#fbe7a4'], ['#9cb9d0', '#fbf6ee'], ['#a8bf7e', '#fbf6ee'], ['#f4b6c2', '#fbf6ee']]),
-  pat('tp_dots_s', '小圓點', 'dots_s', [['#f4eee0', '#2b2622'], ['#f4a9bd', '#fbf6ee'], ['#efe3cb', '#b8322f'], ['#cfe0ea', '#5b7fa6'], ['#2b2622', '#f4eee0']]),
-  pat('tp_speckle', '亂點點', 'speckle', [['#fbf6dc', '#5b5752'], ['#f6dc8c', '#c9d4e0'], ['#f6e2e2', '#d4524a'], ['#e3ead3', '#6f7f56']]),
-  pat('tp_diamond', '彩色鑽石點', 'diamond', [['#f4eee0', '#CB8875', '#9CB9D0', '#A6B58A', '#E9D79A'], ['#f8f6f1', '#ef8fae', '#f2c94c', '#9cc5e0', '#a8cf8e', '#c7a6e0'], ['#f4eee0', '#b8322f', '#2f5f9e']]),
-  pat('tp_plaid', '格紋', 'plaid', [['#e6dcc4', '#7fb3ae', '#7a5a48'], ['#ecdcd0', '#d98c8c', '#6d4c3d'], ['#f1e6cf', '#9cb9d0', '#c0503f'], ['#e4ddc8', '#a6b58a', '#5f4a3a'], ['#f2e4c6', '#e0b25c', '#7b4a33']]),
-  pat('tp_gingham', '千鳥格', 'gingham', [['#f6f1e4', '#93ad6e'], ['#fbf3ee', '#e58f9b'], ['#f6f1e4', '#6f9cc4'], ['#f6f1e4', '#d4a24a'], ['#f6f1e4', '#2e2a26'], ['#fbf3ee', '#d6433a']]),
-  pat('tp_finecheck', '細格布', 'finecheck', [['#fbeee9', '#ef9fa6'], ['#f6e0a0', '#a07a52'], ['#eef3f6', '#8fb3d3'], ['#f3f4ea', '#93ad6e'], ['#fbeee9', '#c9356a']]),
-  pat('tp_checker', '棋盤格', 'checker', [['#f6f3ea', '#1f6e3a'], ['#f6f3ea', '#2a55b8'], ['#f7e9e4', '#e06a6a'], ['#f6f3ea', '#2b2622'], ['#f8eecf', '#b9b236']]),
-  pat('tp_grid', '方格紙', 'grid', [['#f7f4ea', '#7cae3e'], ['#f7f4ea', '#3a3530'], ['#fbeee9', '#e98f8a'], ['#d9b88f', '#7a5636'], ['#f8e3a0', '#2f8a4a', '#a9b4cf'], ['#fff6e3', '#f0a39a']]),
-  pat('tp_madras', '粉紅格紋', 'madras', [['#f2a18f', '#d4524a', '#fbe6dc'], ['#c9dde7', '#5b84a8', '#f4efe6'], ['#e9e2c6', '#8aa25c', '#fff8e8']]),
-  pat('tp_crosshatch', '交叉網紋', 'crosshatch', [['#f3ead8', '#6b4a3a'], ['#fbeee9', '#d9547a'], ['#eef0e4', '#5f7a52'], ['#f6dc8c', '#9a6a2a']]),
-  pat('tp_stripe', '斜條紋', 'stripes', [['#f5f2ea', '#6ea6cf'], ['#fbf5dc', '#f2d64b'], ['#f7ecea', '#e58f9b'], ['#f5f2ea', '#a8bf7e'], ['#e8f1ec', '#4f9a82']]),
-  pat('tp_vstripe', '直條紋', 'vstripe', [['#f7f1e6', '#d6433a'], ['#fbeef0', '#ec9bb0'], ['#f4efe2', '#2a55b8'], ['#f4efe2', '#93ad6e']]),
-  pat('tp_hearts', '小愛心', 'hearts', [['#e7a3b3', '#c2334f'], ['#f7d7de', '#e8657f'], ['#f4eee0', '#d6433a'], ['#cfe0ea', '#f6f1e8']]),
-  pat('tp_heartline', '線條愛心', 'heartline', [['#8d9a6a', '#2f3326'], ['#f3c6c4', '#e2574c'], ['#ecebe2', '#3a3530']]),
-  pat('tp_berry', '草莓', 'berry', [['#f8eed6', '#cf2f37'], ['#f6d7dc', '#cf2f37'], ['#e9f0dc', '#d6433a'], ['#fbf3e2', '#e26a8d']]),
-  pat('tp_stars', '星星', 'stars', [['#cbbfe6', '#fff1a8'], ['#2f3b5c', '#f2d46b'], ['#f4eee0', '#e0a02c'], ['#cfe0ea', '#ffffff']]),
-  pat('tp_argyle', '菱格', 'argyle', [['#f2b928', '#df6f9b'], ['#a8c7e6', '#f6f1e4'], ['#a8bf7e', '#f4e2a1'], ['#f3c6c4', '#b8322f']]),
-  pat('tp_stitch', '縫線', 'stitch', [['#fbf6dc', '#d6433a'], ['#f6e39a', '#5b7fa6'], ['#a8bf7e', '#fbf6ee'], ['#4a4b50', '#f3d77a']]),
-  pat('tp_flower', '小碎花', 'flowers', [['#6d8189', '#efe6cf', '#a9b78a'], ['#fff0a6', '#ff9fb8', '#9cc07a'], ['#f4eee0', '#d97a8a', '#8fae6e'], ['#3c4a3a', '#f2d9a8', '#c8705a']]),
-  pat('tp_kraft', '牛皮紙', 'kraft', [['#d6b48a', '#9c7650'], ['#c9a275', '#6d4f33'], ['#e6cfa8', '#a98458']]),
-  pat('tp_duct', '銀色布膠帶', 'plain', [['#9a9c9e', '#6e7175'], ['#7e8184', '#55585c'], ['#c7c2b4', '#8f8a7c'], ['#3c3d40', '#222']], { material: 'cloth' }),
-  pat('tp_lace', '蕾絲', 'lace', [['#fbf8f1', '#fbf8f1'], ['#f6e3e6', '#f6e3e6'], ['#efe6d2', '#efe6d2']], { material: 'paper' }),
-  pat('tp_rainbow', '彩虹', 'rainbow', [['#CB8875', '#E9D79A', '#A6B58A', '#9CB9D0', '#A99BC5', '#e0ab92'], ['#e7a3b3', '#f2d58c', '#bcd3a0', '#a9c7dc', '#c9b8de']]),
+  pat('tp_plain', '素色', 'plain', [['#efe3cb', '#f2c230'], ['#f2c230', '#efe3cb'], ['#6fa6c9', '#efe3cb'], ['#b8322f', '#f2c4c0'], ['#93bf4b', '#efe3cb'], ['#3fa9d5', '#f2c230'], ['#ef69a8', '#f6d9e6'], ['#a8bf7e', '#efe3cb'], ['#cfe0ea', '#f2c4c0'], ['#f3c6c4', '#cfe0ea'], ['#d877c4', '#f2c230'], ['#4a4b50', '#f3d77a']], { group: 'plain' }),
+  pat('tp_clear', '霧面透明', 'plain', [['#ffffff', '#f2c230'], ['#e9f3f7', '#ffffff'], ['#fff4e0', '#ffffff'], ['#f7e6ee', '#ffffff']], { alpha: 0.55 , group: 'plain' }),
+  pat('tp_dots', '大圓點', 'dots', [['#ef7b6d', '#fbf6ee'], ['#f2c94c', '#fbf6ee'], ['#f4a742', '#fbe7a4'], ['#9cb9d0', '#fbf6ee'], ['#a8bf7e', '#fbf6ee'], ['#f4b6c2', '#fbf6ee']], { group: 'stripe' }),
+  pat('tp_dots_s', '小圓點', 'dots_s', [['#f4eee0', '#2b2622'], ['#f4a9bd', '#fbf6ee'], ['#efe3cb', '#b8322f'], ['#cfe0ea', '#5b7fa6'], ['#2b2622', '#f4eee0']], { group: 'stripe' }),
+  pat('tp_speckle', '亂點點', 'speckle', [['#fbf6dc', '#5b5752'], ['#f6dc8c', '#c9d4e0'], ['#f6e2e2', '#d4524a'], ['#e3ead3', '#6f7f56']], { group: 'stripe' }),
+  pat('tp_diamond', '彩色鑽石點', 'diamond', [['#f4eee0', '#CB8875', '#9CB9D0', '#A6B58A', '#E9D79A'], ['#f8f6f1', '#ef8fae', '#f2c94c', '#9cc5e0', '#a8cf8e', '#c7a6e0'], ['#f4eee0', '#b8322f', '#2f5f9e']], { group: 'motif' }),
+  pat('tp_plaid', '格紋', 'plaid', [['#e6dcc4', '#7fb3ae', '#7a5a48'], ['#ecdcd0', '#d98c8c', '#6d4c3d'], ['#f1e6cf', '#9cb9d0', '#c0503f'], ['#e4ddc8', '#a6b58a', '#5f4a3a'], ['#f2e4c6', '#e0b25c', '#7b4a33']], { group: 'check' }),
+  pat('tp_gingham', '千鳥格', 'gingham', [['#f6f1e4', '#93ad6e'], ['#fbf3ee', '#e58f9b'], ['#f6f1e4', '#6f9cc4'], ['#f6f1e4', '#d4a24a'], ['#f6f1e4', '#2e2a26'], ['#fbf3ee', '#d6433a']], { group: 'check' }),
+  pat('tp_finecheck', '細格布', 'finecheck', [['#fbeee9', '#ef9fa6'], ['#f6e0a0', '#a07a52'], ['#eef3f6', '#8fb3d3'], ['#f3f4ea', '#93ad6e'], ['#fbeee9', '#c9356a']], { group: 'check' }),
+  pat('tp_checker', '棋盤格', 'checker', [['#f6f3ea', '#1f6e3a'], ['#f6f3ea', '#2a55b8'], ['#f7e9e4', '#e06a6a'], ['#f6f3ea', '#2b2622'], ['#f8eecf', '#b9b236']], { group: 'check' }),
+  pat('tp_grid', '方格紙', 'grid', [['#f7f4ea', '#7cae3e'], ['#f7f4ea', '#3a3530'], ['#fbeee9', '#e98f8a'], ['#d9b88f', '#7a5636'], ['#f8e3a0', '#2f8a4a', '#a9b4cf'], ['#fff6e3', '#f0a39a']], { group: 'check' }),
+  pat('tp_madras', '粉紅格紋', 'madras', [['#f2a18f', '#d4524a', '#fbe6dc'], ['#c9dde7', '#5b84a8', '#f4efe6'], ['#e9e2c6', '#8aa25c', '#fff8e8']], { group: 'check' }),
+  pat('tp_crosshatch', '交叉網紋', 'crosshatch', [['#f3ead8', '#6b4a3a'], ['#fbeee9', '#d9547a'], ['#eef0e4', '#5f7a52'], ['#f6dc8c', '#9a6a2a']], { group: 'check' }),
+  pat('tp_stripe', '斜條紋', 'stripes', [['#f5f2ea', '#6ea6cf'], ['#fbf5dc', '#f2d64b'], ['#f7ecea', '#e58f9b'], ['#f5f2ea', '#a8bf7e'], ['#e8f1ec', '#4f9a82']], { group: 'stripe' }),
+  pat('tp_vstripe', '直條紋', 'vstripe', [['#f7f1e6', '#d6433a'], ['#fbeef0', '#ec9bb0'], ['#f4efe2', '#2a55b8'], ['#f4efe2', '#93ad6e']], { group: 'stripe' }),
+  pat('tp_hearts', '小愛心', 'hearts', [['#e7a3b3', '#c2334f'], ['#f7d7de', '#e8657f'], ['#f4eee0', '#d6433a'], ['#cfe0ea', '#f6f1e8']], { group: 'motif' }),
+  pat('tp_heartline', '線條愛心', 'heartline', [['#8d9a6a', '#2f3326'], ['#f3c6c4', '#e2574c'], ['#ecebe2', '#3a3530']], { group: 'motif' }),
+  pat('tp_berry', '草莓', 'berry', [['#f8eed6', '#cf2f37'], ['#f6d7dc', '#cf2f37'], ['#e9f0dc', '#d6433a'], ['#fbf3e2', '#e26a8d']], { group: 'motif' }),
+  pat('tp_stars', '星星', 'stars', [['#cbbfe6', '#fff1a8'], ['#2f3b5c', '#f2d46b'], ['#f4eee0', '#e0a02c'], ['#cfe0ea', '#ffffff']], { group: 'motif' }),
+  pat('tp_argyle', '菱格', 'argyle', [['#f2b928', '#df6f9b'], ['#a8c7e6', '#f6f1e4'], ['#a8bf7e', '#f4e2a1'], ['#f3c6c4', '#b8322f']], { group: 'check' }),
+  pat('tp_stitch', '縫線', 'stitch', [['#fbf6dc', '#d6433a'], ['#f6e39a', '#5b7fa6'], ['#a8bf7e', '#fbf6ee'], ['#4a4b50', '#f3d77a']], { group: 'fabric' }),
+  pat('tp_flower', '小碎花', 'flowers', [['#6d8189', '#efe6cf', '#a9b78a'], ['#fff0a6', '#ff9fb8', '#9cc07a'], ['#f4eee0', '#d97a8a', '#8fae6e'], ['#3c4a3a', '#f2d9a8', '#c8705a']], { group: 'motif' }),
+  pat('tp_kraft', '牛皮紙', 'kraft', [['#d6b48a', '#9c7650'], ['#c9a275', '#6d4f33'], ['#e6cfa8', '#a98458']], { group: 'fabric' }),
+  pat('tp_duct', '銀色布膠帶', 'plain', [['#9a9c9e', '#6e7175'], ['#7e8184', '#55585c'], ['#c7c2b4', '#8f8a7c'], ['#3c3d40', '#222']], { material: 'cloth' , group: 'fabric' }),
+  pat('tp_lace', '蕾絲', 'lace', [['#fbf8f1', '#fbf8f1'], ['#f6e3e6', '#f6e3e6'], ['#efe6d2', '#efe6d2']], { material: 'paper' , group: 'fabric' }),
+  pat('tp_rainbow', '彩虹', 'rainbow', [['#CB8875', '#E9D79A', '#A6B58A', '#9CB9D0', '#A99BC5', '#e0ab92'], ['#e7a3b3', '#f2d58c', '#bcd3a0', '#a9c7dc', '#c9b8de']], { group: 'stripe' }),
+  // ---- v13 新花紋（手畫感，參考圖 11、13、14、25、28、30、31、32）----
+  pat('tp_crayonchk', '蠟筆棋盤', 'crayonchk', [['#f6f1e4', '#C9503E'], ['#f6f1e4', '#3D5FA3'], ['#f6f1e4', '#B4C85A'], ['#fbeee9', '#D46F8C']], { group: 'check' }),
+  pat('tp_stitchcheck', '格紋縫線', 'stitchcheck', [['#fbeee9', '#ef9fa6', '#3f8a3a'], ['#f6e39a', '#a07a52', '#C9503E'], ['#eef3f6', '#8fb3d3', '#C9503E'], ['#F4EEDF', '#A6B58A', '#655047']], { group: 'check' }),
+  pat('tp_pindot', '針點', 'pindot', [['#fbf6dc', '#6b6660'], ['#F4EEDF', '#C9503E'], ['#CFE0EA', '#3D5FA3'], ['#E9D79A', '#655047']], { group: 'stripe' }),
+  pat('tp_diag', '斜線網', 'diag', [['#F4EEDF', '#6F9A58'], ['#fbeee9', '#C9503E'], ['#E9D79A', '#655047'], ['#CFE0EA', '#3D5FA3']], { group: 'stripe' }),
+  pat('tp_wave', '波浪條紋', 'wave', [['#F4EEDF', '#9CB9D0'], ['#F4EEDF', '#D46F8C'], ['#E8C04E', '#F4EEDF'], ['#A6B58A', '#F4EEDF']], { group: 'stripe' }),
+  pat('tp_dstripe', '細雙條紋', 'dstripe', [['#F4EEDF', '#C9503E'], ['#CFE0EA', '#3D5FA3'], ['#f6e0e4', '#D46F8C'], ['#E9D79A', '#655047']], { group: 'stripe' }),
+  pat('tp_star8', '八角星', 'star8', [['#655047', '#F4EEDF'], ['#2E3B58', '#E9D79A'], ['#3D5FA3', '#F4EEDF'], ['#F4EEDF', '#CB8875']], { group: 'motif' }),
+  pat('tp_radflower', '放射小花', 'radflower', [['#F4EEDF', '#C9503E', '#E8C04E'], ['#CFE0EA', '#3D5FA3', '#E8C04E'], ['#E9D79A', '#D46F8C', '#C9503E'], ['#A6B58A', '#F4EEDF', '#E8C04E']], { group: 'motif' }),
+  pat('tp_cherry', '櫻桃', 'cherry', [['#F4EEDF', '#C9503E', '#6F9A58'], ['#f6d7dc', '#C9503E', '#3E5B45'], ['#CFE0EA', '#C9503E', '#6F9A58'], ['#E9D79A', '#C9503E', '#3E5B45']], { group: 'motif' }),
+  pat('tp_pencil', '色鉛筆塗', 'pencil', [['#F4EEDF', '#9CB9D0'], ['#F4EEDF', '#CB8875'], ['#F4EEDF', '#A99BC5'], ['#F4EEDF', '#A6B58A'], ['#F4EEDF', '#655047']], { group: 'plain' }),
+  pat('tp_watercolor', '水彩暈', 'watercolor', [['#fbf8f0', '#9CB9D0'], ['#fbf8f0', '#EDB7C0'], ['#fbf8f0', '#E9D79A'], ['#fbf8f0', '#A6B58A'], ['#fbf8f0', '#A99BC5']], { group: 'plain' }),
+  pat('tp_printleaf', '版畫葉', 'printleaf', [['#F4EEDF', '#9DC044'], ['#F4EEDF', '#8FB0C9'], ['#F4EEDF', '#CB8875'], ['#CFE0EA', '#9DC044']], { group: 'motif' }),
 ];
+// v13 新配色（底／花紋）：加到兩色花紋的配色後面
+const CW_V13 = [['#F4EEDF', '#C9503E'], ['#E8C04E', '#D46F8C'], ['#A6B58A', '#F4EEDF'], ['#CFE0EA', '#ffffff'], ['#1F6E3A', '#ffffff'], ['#3D5FA3', '#ffffff'], ['#C9503E', '#ffffff'], ['#9CB9D0', '#E9D79A'], ['#B4C85A', '#CFE6F0'], ['#655047', '#F4EEDF'], ['#F2B928', '#FBF0B8']];
+const NO_EXTRA = new Set(['tp_rainbow', 'tp_diamond', 'tp_duct', 'tp_lace', 'tp_clear', 'tp_kraft', 'tp_watercolor', 'tp_pencil']);
+for (const p of TAPE_PATTERNS) if (!NO_EXTRA.has(p.id)) for (const c of CW_V13) if (!p.colorways.some((w) => w[0].toLowerCase() === c[0].toLowerCase() && (w[1] || '').toLowerCase() === c[1].toLowerCase())) p.colorways.push(p.colorways[0].length > 2 && p.colorways[0][2] ? [...c, p.colorways[0][2]] : c);
+export const TAPE_PATTERN_GROUPS = [['plain', '素色'], ['check', '格紋'], ['stripe', '條紋點點'], ['motif', '圖案'], ['fabric', '布與紙']];
 export const TAPES = TAPE_PATTERNS; // 舊介面
 export const TAPE_COLORWAYS = Object.fromEntries(TAPE_PATTERNS.map((p) => [p.id, p.colorways]));
 export const TAPE_COLORS = ['#efe3cb', '#f2c230', '#6fa6c9', '#b8322f', '#93bf4b', '#3fa9d5', '#ef69a8', '#a8bf7e', '#cfe0ea', '#f3c6c4', '#ef7b6d', '#d6b48a', '#9a9c9e', '#4a4b50', '#ffffff'];
@@ -262,9 +297,28 @@ function wobBand(t, vertical, pos, wd, a0, a1, r, amp) {
   P.forEach(([s, q], i) => (vertical ? (i ? t.lineTo(q, s) : t.moveTo(q, s)) : i ? t.lineTo(s, q) : t.moveTo(s, q)));
   t.closePath(); t.fill();
 }
-function drawPattern(t, kind, x0, y0, W, u, cols, r, k = 4, wavy = 1) {
-  const [base, ink = base, acc] = cols, x1 = x0 + W, y1 = y0 + u, H = u;
-  const wob = u * 0.006;
+// 花紋大小：每種花紋的「特徵尺寸」＝ coef × u（u＝花紋基準：形狀原本的高 × 花紋大小），
+// 再用膠帶實際高 H 的絕對上下限夾住（美術總監 v13 規格），輸出時至少 3px。
+const PAT_SIZE = {
+  dots: [0.33, 0.15, 0.7], dots_s: [0.075, 0.06, 0.2], pindot: [0.07, 0.06, 0.2], speckle: [0.036, 0.02, 0.1],
+  gingham: [0.25, 0.1, 0.5], finecheck: [0.085, 0.06, 0.5], checker: [0.2, 0.1, 0.5], crayonchk: [0.24, 0.1, 0.5], grid: [0.155, 0.1, 0.5],
+  stitchcheck: [0.25, 0.1, 0.5], diamond: [0.34, 0.1, 0.5], crosshatch: [0.075, 0.05, 0.3], argyle: [0.25, 0.15, 0.8],
+  stripes: [0.26, 0.15, 0.8], vstripe: [0.3, 0.15, 0.8], wave: [0.3, 0.15, 0.8], dstripe: [0.4, 0.15, 0.8], diag: [0.12, 0.08, 0.5], rainbow: [0.3, 0.15, 0.8],
+  plaid: [0.44, 0.5, 1.6], madras: [0.5, 0.5, 1.6],
+  hearts: [0.2, 0.12, 0.8], heartline: [0.6, 0.4, 1.2], berry: [0.3, 0.25, 0.8], stars: [0.15, 0.1, 0.6], flowers: [0.13, 0.08, 0.6],
+  star8: [0.32, 0.25, 0.8], radflower: [0.32, 0.25, 0.8], cherry: [0.36, 0.25, 0.8], printleaf: [0.42, 0.25, 0.8], watercolor: [0.5, 0.3, 1.2], stitch: [0.2, 0.12, 0.6],
+};
+export function patUnit(kind, u, H, k = 4) {
+  const d = PAT_SIZE[kind];
+  if (!d) return H;
+  const f = max(clamp(d[0] * u, d[1] * H, d[2] * H), 3 / k);
+  return f / d[0];
+}
+// hRef：夾花紋大小用的「膠帶高」（色紙整張鋪花紋時，範圍比膠帶高很多，要另外給）
+function drawPattern(t, kind, x0, y0, W, H, u, cols, r, k = 4, wavy = 1, hRef = H) {
+  const [base, ink = base, acc] = cols, x1 = x0 + W, y1 = y0 + H;
+  u = patUnit(kind, u ?? hRef, hRef, k);
+  const wob = u * 0.006, LW = 0.025 * hRef, A = (W * H) / (u * u); // LW：線寬跟膠帶高走，不跟花紋大小；A：面積換算數量
   t.fillStyle = base; t.fillRect(x0, y0, W, H);
   t.fillStyle = ink; t.strokeStyle = ink;
   switch (kind) {
@@ -283,7 +337,7 @@ function drawPattern(t, kind, x0, y0, W, u, cols, r, k = 4, wavy = 1) {
       break;
     }
     case 'speckle': { // 參考圖 32：不規則的小點
-      const n = (W / u) * 70;
+      const n = A * 70;
       for (let i = 0; i < n; i++) { t.beginPath(); t.ellipse(x0 + r() * W, y0 + r() * H, u * (0.012 + r() * 0.012), u * (0.01 + r() * 0.01), r() * 3, 0, PI * 2); t.fill(); }
       break;
     }
@@ -314,7 +368,7 @@ function drawPattern(t, kind, x0, y0, W, u, cols, r, k = 4, wavy = 1) {
       for (let x = x0; x < x1 + P; x += P) wobBand(t, true, x, P * 0.42, y0, y1, r, wob);
       for (let y = y0 + P * 0.2; y < y1 + P; y += P) wobBand(t, false, y, P * 0.42, x0, x1, r, wob);
       t.globalAlpha = 0.85; t.fillStyle = acc || mix(ink, '#000', 0.4);
-      const lw = u * 0.016;
+      const lw = max(LW * 0.7, 1 / k);
       for (let x = x0 + P * 0.62; x < x1 + P; x += P) { wobBand(t, true, x, lw, y0, y1, r, wob); wobBand(t, true, x + lw * 3, lw, y0, y1, r, wob); }
       for (let y = y0 + P * 0.82; y < y1 + P; y += P) { wobBand(t, false, y - P, lw, x0, x1, r, wob); wobBand(t, false, y - P + lw * 3, lw, x0, x1, r, wob); }
       t.globalAlpha = 1;
@@ -338,7 +392,7 @@ function drawPattern(t, kind, x0, y0, W, u, cols, r, k = 4, wavy = 1) {
       break;
     }
     case 'grid': { // 方格紙；參考圖 32 奶油黃方格紙：直線是花紋色、橫線是輔色
-      const P = u * 0.155, lw = max(u * 0.02, 0.4);
+      const P = u * 0.155, lw = max(LW * 0.8, 0.8 / k);
       for (let x = x0 + P * 0.5; x < x1; x += P) wobBand(t, true, x, lw, y0, y1, r, wob * 0.6);
       t.fillStyle = acc || ink;
       for (let y = y0 + P * 0.35; y < y1; y += P) wobBand(t, false, y, lw, x0, x1, r, wob * 0.6);
@@ -355,7 +409,7 @@ function drawPattern(t, kind, x0, y0, W, u, cols, r, k = 4, wavy = 1) {
       break;
     }
     case 'crosshatch': { // 參考圖 32 咖啡色交叉網紋（細線斜織）
-      const P = u * 0.075, lw = max(u * 0.016, 0.4);
+      const P = u * 0.075, lw = max(LW * 0.65, 0.8 / k);
       t.lineWidth = lw; t.globalAlpha = 0.85;
       for (const s of [1, -1]) {
         t.beginPath();
@@ -387,7 +441,7 @@ function drawPattern(t, kind, x0, y0, W, u, cols, r, k = 4, wavy = 1) {
     }
     case 'heartline': { // 一排線條愛心（參考圖 25 鼠尾草綠）
       const sp = u * 0.6;
-      t.lineWidth = u * 0.035; t.lineJoin = 'round';
+      t.lineWidth = LW * 1.3; t.lineJoin = 'round';
       for (let x = x0 + sp * 0.5; x < x1 + sp; x += sp) { t.beginPath(); heartPath(t, x + (r() - 0.5) * u * 0.03, 0.02 * u, u * 0.32); t.stroke(); }
       break;
     }
@@ -406,7 +460,7 @@ function drawPattern(t, kind, x0, y0, W, u, cols, r, k = 4, wavy = 1) {
       break;
     }
     case 'stars': {
-      const n = (W / u) * 6;
+      const n = A * 6;
       for (let i = 0; i < n; i++) { t.beginPath(); starPath(t, x0 + r() * W, y0 + r() * H, u * (0.05 + r() * 0.05), r()); t.fill(); }
       break;
     }
@@ -421,7 +475,7 @@ function drawPattern(t, kind, x0, y0, W, u, cols, r, k = 4, wavy = 1) {
     }
     case 'stitch': { // 素色布上一條起伏的虛線縫線
       if (acc) { t.fillStyle = acc; t.globalAlpha = 0.5; const P = u * 0.09; for (let x = x0; x < x1 + P; x += P) wobBand(t, true, x, P * 0.35, y0, y1, r, wob); for (let y = y0; y < y1 + P; y += P) wobBand(t, false, y, P * 0.35, x0, x1, r, wob); t.globalAlpha = 1; }
-      t.strokeStyle = ink; t.lineWidth = u * 0.045; t.lineCap = 'round'; t.setLineDash([u * 0.09, u * 0.07]);
+      t.strokeStyle = ink; t.lineWidth = LW * 1.6; t.lineCap = 'round'; t.setLineDash([u * 0.09, u * 0.07]);
       t.beginPath();
       const a = u * 0.11, b = u * 0.06; // 擺線：b < a 是平緩波浪，不打圈
       for (let th = 0, first = true; x0 + a * th - b < x1 + u; th += 0.08, first = false) {
@@ -432,7 +486,7 @@ function drawPattern(t, kind, x0, y0, W, u, cols, r, k = 4, wavy = 1) {
       break;
     }
     case 'flowers': { // 小碎花
-      const n = (W / u) * 22;
+      const n = A * 22;
       for (let i = 0; i < n; i++) {
         const x = x0 + r() * W, y = y0 + r() * H, s = u * (0.035 + r() * 0.03);
         if (acc && r() < 0.5) { t.fillStyle = acc; t.beginPath(); t.ellipse(x + s * 1.4, y + s * 0.6, s * 0.7, s * 0.3, r() * 3, 0, PI * 2); t.fill(); }
@@ -443,7 +497,7 @@ function drawPattern(t, kind, x0, y0, W, u, cols, r, k = 4, wavy = 1) {
       break;
     }
     case 'kraft': {
-      for (let i = 0; i < (W / u) * 90; i++) {
+      for (let i = 0; i < A * 90; i++) {
         t.globalAlpha = 0.15 + r() * 0.3; t.lineWidth = u * (0.004 + r() * 0.006);
         const x = x0 + r() * W, y = y0 + r() * H, l = u * (0.03 + r() * 0.12), a = (r() - 0.5) * 2;
         t.beginPath(); t.moveTo(x, y); t.lineTo(x + cos(a) * l, y + sin(a) * l); t.stroke();
@@ -455,11 +509,152 @@ function drawPattern(t, kind, x0, y0, W, u, cols, r, k = 4, wavy = 1) {
       const pal = cols, bw = u * 0.3, gp = u * 0.035;
       t.fillStyle = '#f4eee0'; t.fillRect(x0, y0, W, H);
       for (let i = 0, x = x0; x < x1 + bw; x += bw + gp, i++) { t.fillStyle = pal[i % pal.length]; wobBand(t, true, x + (r() - 0.5) * gp * 0.5, bw * (0.94 + r() * 0.1), y0 - 1, y1 + 1, r, wob * 2.5); }
-      for (let i = 0; i < (W / u) * 160; i++) { t.fillStyle = r() < 0.5 ? 'rgba(60,40,25,.13)' : 'rgba(255,252,240,.22)'; t.fillRect(x0 + r() * W, y0 + r() * H, u * 0.012, u * 0.012); }
+      for (let i = 0; i < A * 160; i++) { t.fillStyle = r() < 0.5 ? 'rgba(60,40,25,.13)' : 'rgba(255,252,240,.22)'; t.fillRect(x0 + r() * W, y0 + r() * H, u * 0.012, u * 0.012); }
+      break;
+    }
+    case 'crayonchk': { // 蠟筆棋盤（圖 31）：格子歪歪的、塗不滿，看得到紙色顆粒和塗出線
+      const P = u * 0.24;
+      for (let j = 0, y = y0; y < y1; y += P, j++) for (let i = 0, x = x0; x < x1 + P; x += P, i++) if ((i + j) % 2 === 0) {
+        const q = () => (r() - 0.5) * P * 0.12;
+        t.globalAlpha = 0.86; t.beginPath();
+        t.moveTo(x + q(), y + q()); t.lineTo(x + P + q(), y + q()); t.lineTo(x + P + q(), y + P + q()); t.lineTo(x + q(), y + P + q()); t.closePath(); t.fill();
+      }
+      t.globalAlpha = 1; t.fillStyle = base;
+      for (let i = 0; i < A * 220; i++) { const s2 = u * (0.006 + r() * 0.012); t.globalAlpha = 0.35 + r() * 0.5; t.fillRect(x0 + r() * W, y0 + r() * H, s2 * (1 + r() * 2), s2); }
+      t.globalAlpha = 1;
+      break;
+    }
+    case 'stitchcheck': { // 細格布＋一條虛線縫線（圖 32）
+      const P = u * 0.25;
+      t.globalAlpha = 0.5;
+      for (let x = x0; x < x1 + P; x += P) wobBand(t, true, x, P / 2, y0, y1, r, wob);
+      for (let y = y0; y < y1 + P; y += P) wobBand(t, false, y, P / 2, x0, x1, r, wob);
+      t.globalAlpha = 1;
+      t.strokeStyle = acc || mix(ink, '#000', 0.5); t.lineWidth = LW * 1.4; t.lineCap = 'round'; t.setLineDash([u * 0.1, u * 0.07]);
+      t.beginPath();
+      for (let x = x0, f = true; x < x1 + u; x += u * 0.05, f = false) { const yy = (y0 + y1) / 2 + H * 0.06 * sin(x / (u * 0.7)); f ? t.moveTo(x, yy) : t.lineTo(x, yy); }
+      t.stroke(); t.setLineDash([]);
+      break;
+    }
+    case 'pindot': { // 稀疏的小灰點（圖 32），位置略亂
+      const sp = u * 0.26;
+      for (let j = 0, y = y0 + sp * 0.3; y < y1 + sp; y += sp * 0.9, j++) for (let x = x0 + (j % 2 ? sp / 2 : 0); x < x1 + sp; x += sp) {
+        t.beginPath(); t.ellipse(x + (r() - 0.5) * sp * 0.5, y + (r() - 0.5) * sp * 0.4, u * (0.03 + r() * 0.012), u * (0.028 + r() * 0.01), r() * 3, 0, PI * 2); t.fill();
+      }
+      break;
+    }
+    case 'diag': { // 斜線網（圖 32）：一個方向的細斜線，線有點抖
+      const P = u * 0.12;
+      t.lineWidth = max(LW * 0.7, 0.8 / k); t.globalAlpha = 0.85; t.beginPath();
+      for (let x = x0 - H; x < x1 + H; x += P) { const j = (r() - 0.5) * P * 0.15; t.moveTo(x + j, y0); t.quadraticCurveTo(x + H * 0.5 + j + (r() - 0.5) * P * 0.2, (y0 + y1) / 2, x + H + j, y1); }
+      t.stroke(); t.globalAlpha = 1;
+      break;
+    }
+    case 'wave': { // 波浪條紋（橫）
+      const P = u * 0.3, amp = P * 0.18, wl = P * 1.6;
+      for (let y = y0 - P; y < y1 + P; y += P) {
+        t.beginPath();
+        for (let x = x0, f = true; x <= x1 + wl / 8; x += wl / 16, f = false) { const yy = y + amp * sin(((x - x0) / wl) * 2 * PI); f ? t.moveTo(x, yy) : t.lineTo(x, yy); }
+        for (let x = x1; x >= x0 - wl / 8; x -= wl / 16) t.lineTo(x, y + P * 0.45 + amp * sin(((x - x0) / wl) * 2 * PI));
+        t.closePath(); t.fill();
+      }
+      break;
+    }
+    case 'dstripe': { // 細雙條紋（圖 25）：兩條細線一組
+      const P = u * 0.4, w = max(H * 0.03, 1 / k), g = max(H * 0.04, 1.2 / k);
+      for (let x = x0 + P * 0.3; x < x1 + P; x += P) { wobBand(t, true, x, w, y0, y1, r, wob); wobBand(t, true, x + w + g, w, y0, y1, r, wob); }
+      break;
+    }
+    case 'star8': { // 八角星（圖 14 復古繪本）：奶油色八角星，角長短不一
+      const sp = u * 0.32 * 2.1;
+      for (let j = 0, y = y0 + sp * 0.3; y < y1 + sp; y += sp * 0.8, j++) for (let x = x0 + (j % 2 ? sp / 2 : 0); x < x1 + sp; x += sp) {
+        const R = u * 0.16 * (0.85 + r() * 0.3), rot = r() * 0.4;
+        t.beginPath();
+        for (let i = 0; i < 16; i++) { const a = rot + (i * PI) / 8, rr = i % 2 ? R * 0.45 : R * (0.9 + r() * 0.2); t.lineTo(x + (r() - 0.5) * sp * 0.15 + rr * cos(a), y + rr * sin(a)); }
+        t.closePath(); t.fill();
+      }
+      break;
+    }
+    case 'radflower': { // 放射小花（圖 28）：中心一點，周圍一圈短線
+      const sp = u * 0.32 * 2;
+      t.lineCap = 'round';
+      for (let j = 0, y = y0 + sp * 0.35; y < y1 + sp; y += sp * 0.78, j++) for (let x = x0 + (j % 2 ? sp / 2 : 0); x < x1 + sp; x += sp) {
+        const cx = x + (r() - 0.5) * sp * 0.2, cy = y + (r() - 0.5) * sp * 0.15, R = u * 0.16, n = 8 + floor(r() * 3);
+        t.strokeStyle = ink; t.lineWidth = max(LW * 1.1, 1 / k); t.beginPath();
+        for (let i = 0; i < n; i++) { const a = (i * 2 * PI) / n + r() * 0.2; t.moveTo(cx + cos(a) * R * 0.38, cy + sin(a) * R * 0.38); t.lineTo(cx + cos(a) * R, cy + sin(a) * R); }
+        t.stroke();
+        t.fillStyle = acc || ink; t.beginPath(); t.arc(cx, cy, R * 0.22, 0, PI * 2); t.fill();
+      }
+      break;
+    }
+    case 'cherry': { // 櫻桃（圖 25）：兩顆一組、細梗＋一片葉
+      const sp = u * 0.36 * 1.9;
+      for (let j = 0, y = y0 + sp * 0.45; y < y1 + sp; y += sp * 0.8, j++) for (let x = x0 + (j % 2 ? sp / 2 : 0); x < x1 + sp; x += sp) {
+        const s2 = u * 0.36 * 0.28, cx = x + (r() - 0.5) * sp * 0.2, cy = y + (r() - 0.5) * sp * 0.15, rot = (r() - 0.5) * 0.8;
+        t.save(); t.translate(cx, cy); t.rotate(rot);
+        t.strokeStyle = acc || mix(ink, '#3e5b45', 0.7); t.lineWidth = max(LW * 0.9, 0.9 / k); t.lineCap = 'round';
+        t.beginPath(); t.moveTo(-s2 * 0.9, s2 * 0.2); t.quadraticCurveTo(-s2 * 0.6, -s2 * 1.2, s2 * 0.1, -s2 * 1.9); t.moveTo(s2 * 0.9, s2 * 0.4); t.quadraticCurveTo(s2 * 0.6, -s2 * 1.0, s2 * 0.1, -s2 * 1.9); t.stroke();
+        t.fillStyle = acc || '#6F9A58'; t.beginPath(); t.ellipse(s2 * 0.75, -s2 * 1.85, s2 * 0.55, s2 * 0.22, -0.5, 0, PI * 2); t.fill();
+        t.fillStyle = ink; t.beginPath(); t.arc(-s2 * 0.9, s2 * 0.55, s2 * 0.62, 0, PI * 2); t.arc(s2 * 0.9, s2 * 0.75, s2 * 0.62, 0, PI * 2); t.fill();
+        t.fillStyle = 'rgba(255,250,240,.6)'; t.beginPath(); t.arc(-s2 * 1.1, s2 * 0.32, s2 * 0.13, 0, PI * 2); t.arc(s2 * 0.7, s2 * 0.52, s2 * 0.13, 0, PI * 2); t.fill();
+        t.restore();
+      }
+      break;
+    }
+    case 'pencil': { // 色鉛筆平塗（圖 14）：一筆筆同方向的斜筆觸，筆觸之間露出紙色
+      const sp = max(hRef * 0.034, 2.4 / k), dx = H * 0.55;
+      for (let pass = 0; pass < 2; pass++) {
+        t.globalAlpha = pass ? 0.4 : 0.8; t.lineWidth = max(sp * (pass ? 0.55 : 0.72), 0.8 / k); t.beginPath();
+        for (let x = x0 - dx + pass * sp * 0.5; x < x1 + sp; x += sp * (0.8 + r() * 0.5) * (pass ? 1.6 : 1)) {
+          let s0 = 0;
+          while (s0 < 1) { // 一條斜線分成幾筆
+            const s1 = min(1, s0 + 0.35 + r() * 0.6), j = (r() - 0.5) * sp * 0.6;
+            t.moveTo(x + dx * s0 + j, y1 - H * s0); t.lineTo(x + dx * s1 + j, y1 - H * s1);
+            s0 = s1 + r() * 0.06;
+          }
+        }
+        t.stroke();
+      }
+      t.globalAlpha = 1;
+      break;
+    }
+    case 'watercolor': { // 水彩暈（圖 30）：淡淡的一灘，邊緣積色
+      const n = max(2, A * 1.7);
+      for (let i = 0; i < n; i++) {
+        const cx = x0 + r() * W, cy = y0 + r() * H, R = u * 0.5 * (0.4 + r() * 0.4), pts = [];
+        for (let a = 0; a < 12; a++) { const rr = R * (0.75 + r() * 0.45); pts.push([cx + rr * cos((a * PI) / 6), cy + rr * sin((a * PI) / 6) * 0.8]); }
+        t.beginPath(); pts.forEach(([x, y], q) => { const nx2 = pts[(q + 1) % 12]; const mx = (x + nx2[0]) / 2, my = (y + nx2[1]) / 2; q ? t.quadraticCurveTo(x, y, mx, my) : t.moveTo(mx, my); }); t.closePath();
+        t.globalAlpha = 0.28; t.fill();
+        t.globalAlpha = 0.45; t.lineWidth = max(LW * 0.9, 1 / k); t.stroke(); // 邊緣積色
+      }
+      t.globalAlpha = 1;
+      break;
+    }
+    case 'printleaf': { // 版畫葉（圖 11、13 的印法，原創剪影）：整片上墨，葉子挖出紙色，帶顆粒
+      t.fillStyle = ink; t.fillRect(x0, y0, W, H);
+      const sp = u * 0.42 * 1.8;
+      t.fillStyle = base;
+      for (let j = 0, y = y0 + sp * 0.4; y < y1 + sp; y += sp * 0.75, j++) for (let x = x0 + (j % 2 ? sp / 2 : 0); x < x1 + sp; x += sp) {
+        const L2 = u * 0.42 * (0.85 + r() * 0.3), a = (r() - 0.5) * 1.4 + (j % 2 ? 0.5 : -0.5);
+        t.save(); t.translate(x + (r() - 0.5) * sp * 0.2, y); t.rotate(a);
+        t.beginPath(); t.moveTo(0, L2 * 0.5); t.quadraticCurveTo(L2 * 0.42, 0, 0, -L2 * 0.5); t.quadraticCurveTo(-L2 * 0.42, 0, 0, L2 * 0.5); t.fill();
+        t.strokeStyle = ink; t.lineWidth = max(L2 * 0.05, 0.8 / k); t.beginPath(); t.moveTo(0, L2 * 0.42); t.lineTo(0, -L2 * 0.36); t.stroke();
+        t.restore();
+      }
+      for (let i = 0; i < A * 260; i++) { t.globalAlpha = 0.25 + r() * 0.4; t.fillStyle = r() < 0.6 ? base : ink; t.fillRect(x0 + r() * W, y0 + r() * H, u * 0.012, u * 0.012); }
+      t.globalAlpha = 1;
       break;
     }
     default: break;
   }
+  return u;
+}
+// 給色紙（paper.js）的「包裝紙」用：把膠帶花紋鋪在一塊範圍裡
+// x0,y0,W,H：範圍；unit：花紋基準（像膠帶高）；k：每單位幾像素（夾 3px 下限用）
+export function drawTapePattern(t, patternId, x0, y0, W, H, { color, color2, unit = H, patScale = 1, k = 4, seed = 1 } = {}) {
+  const { p, cols } = resolve({ pattern: patternId, color, color2 });
+  drawPattern(t, p.kind, x0, y0, W, H, unit * patScale, cols, rng(seed * 11 + 1), k, 1, unit);
+  return p;
 }
 
 // =====================================================================
@@ -467,6 +662,7 @@ function drawPattern(t, kind, x0, y0, W, u, cols, r, k = 4, wavy = 1) {
 // =====================================================================
 // 一條「層」的幾何：outline（多邊形）、mapTop/mapBot（花紋跟著外形擠壓）、creases（皺褶）、ends（兩端，畫毛邊用）、flap（捲角）
 function buildGeom(shape, lw, lh, mat, r, lace, thumb = false) {
+  const custom = CUSTOM_SHAPES.has(shape);
   const X = lw / 2, Y = lh / 2, cr = [];
   // a：高度（相對 lh，正＝凸、負＝凹）；w1/w2：兩側寬度；pw：1＝尖折、2＝圓鼓
   const C = (x0, y0, x1, y1, a, w1, w2 = w1, pw = 1, tp = 1, hl = false) => cr.push({ x0, y0, x1, y1, a: a * lh, w1: w1 * lh, w2: w2 * lh, pw, tp, hl });
@@ -546,6 +742,12 @@ function buildGeom(shape, lw, lh, mat, r, lace, thumb = false) {
       flap = true;
       break;
     }
+    case 'notch': endType = 'notch'; tiltL = tiltR = 0; randCrease(1, 0.025); break;
+    case 'pinking': endType = 'cut'; tiltL = tiltR = 0; randCrease(1, 0.025); break;
+    case 'fold': randCrease(1, 0.022); break;
+    case 'triangle': case 'corner': case 'pennant': case 'dot': case 'heart': case 'shard': case 'chip':
+      randCrease(shape === 'dot' || shape === 'chip' ? 0 : 1, 0.022);
+      break;
     default: // strip
       randCrease(r() < 0.5 ? 1 : 2, 0.028);
       break;
@@ -553,18 +755,24 @@ function buildGeom(shape, lw, lh, mat, r, lace, thumb = false) {
   if (mat.metal && shape !== 'crumple' && shape !== 'pinch') randCrease(1, 0.04, 1.2); // 布膠帶：一道折痕就好（霧面布，不是鋁箔）
   if (mat.long) for (let i = 0; i < 1 + (r() < 0.5 ? 1 : 0); i++) { const ya = (r() - 0.5) * lh * 0.6, yb = (r() - 0.5) * lh * 0.6; C(-X * (0.5 + r() * 0.4), ya, X * (0.4 + r() * 0.5), yb, 0.012, 0.015, 0.05, 1, 1, true); } // 塑膠：沿長邊的細亮折
   if (mat.wavy) { const wt = waveT, wb = waveB, ph = r() * 6; waveT = (x) => wt(x) + lh * 0.025 * sin((x / lh) * 7 + ph); waveB = (x) => wb(x) + lh * 0.025 * sin((x / lh) * 6.3 + ph * 2); } // 紗布：長邊波浪
+  if (custom) { waveT = () => 0; waveB = () => 0; }
   if (lace) { endType = 'cut'; tiltL = tiltR = 0; }
   const scal = lace ? lh * 0.12 : 0, sp = lh * 0.24;
   const scallop = (x) => { if (!lace) return 0; const m = (((x + X) % sp) + sp) % sp - sp / 2, rr = sp / 2; return scal * (1 - sqrt(max(0, 1 - (m / rr) ** 2))); };
   const mapTop = (x) => -Y + pinchT(x) + waveT(x), mapBot = (x) => Y - pinchB(x) + waveB(x);
   const stepOff = (x, top) => (step && step.top === top && x > step.x ? step.jog : 0);
-  const topE = (x) => mapTop(x) + stepOff(x, true) + scallop(x), botE = (x) => mapBot(x) - stepOff(x, false) - scallop(x);
+  const zp = lh * 0.11, zig = (x) => (shape === 'pinking' ? lh * 0.06 * (1 - abs(((((x + X) / zp) % 1) + 1) % 1 * 2 - 1)) : 0); // 花邊剪：上下緣鋸齒
+  const topE = (x) => mapTop(x) + stepOff(x, true) + scallop(x) + zig(x), botE = (x) => mapBot(x) - stepOff(x, false) - scallop(x) - zig(x + zp / 2);
 
   // 兩端
   const endPts = (side) => {
     const xc = side * (X - lh * 0.05), tilt = side < 0 ? tiltL : tiltR, yT = topE(xc), yB = botE(xc), pts = [];
     if (endType === 'cut') {
       pts.push([xc + tilt * yT, yT], [xc + tilt * yB, yB]);
+      return pts;
+    }
+    if (endType === 'notch') { // 燕尾剪：V 形缺口
+      pts.push([xc, yT], [xc - side * lh * 0.32, (yT + yB) / 2], [xc, yB]);
       return pts;
     }
     if (endType === 'pinked') {
@@ -584,9 +792,10 @@ function buildGeom(shape, lw, lh, mat, r, lace, thumb = false) {
     }
     return pts;
   };
+  if (custom) return customGeom(shape, lw, lh, mat, r, cr, endType);
   const L = endPts(-1), R = endPts(1);
   const outline = [];
-  const M = 64, xa = L[0][0], xb = R[0][0];
+  const M = shape === 'pinking' ? max(64, ceil(lw / (zp / 6))) : 64, xa = L[0][0], xb = R[0][0];
   const xsT = [];
   for (let i = 0; i <= M; i++) xsT.push(xa + ((xb - xa) * i) / M);
   if (step && step.x > xa && step.x < xb) xsT.push(step.x - 0.001, step.x + 0.001);
@@ -607,7 +816,43 @@ function buildGeom(shape, lw, lh, mat, r, lace, thumb = false) {
     const ix = -sx * lh * 0.04, iy = -sy * lh * 0.02;
     C(A[0] + ix, A[1] + iy, B[0] + ix, B[1] + iy, 0.06, 0.12, 0.12, 2, 0.3);
   }
-  return { band, outline, mapTop, mapBot, creases: cr, ends: [L, R], endType, rough, flap, X, Y };
+  const showEnds = endType === 'torn' || endType === 'fray';
+  return { band, outline, mapTop, mapBot, creases: cr, ends: showEnds ? [{ pts: L, nx: -1, ny: 0 }, { pts: R, nx: 1, ny: 0 }] : [], endType, rough, flap, X, Y, fold: shape === 'fold' };
+}
+// 造型小片：多邊形外框，每條邊可以是剪的（直）、撕的（毛邊）
+function customGeom(shape, lw, lh, mat, r, cr, endType0) {
+  const X = lw / 2, Y = lh / 2, S = min(X, Y);
+  let V, E; // 頂點、每條邊的種類
+  if (shape === 'triangle') { const ax = (r() - 0.5) * X * 0.5; V = [[-X, Y], [X, Y], [ax, -Y]]; E = ['torn', 'cut', 'cut']; }
+  else if (shape === 'corner') { V = [[-X, -Y], [X, -Y], [-X, Y]]; E = ['cut', 'cut', 'cut']; }
+  else if (shape === 'pennant') { V = [[-X, -Y], [X, -Y], [(r() - 0.5) * X * 0.12, Y]]; E = ['cut', 'cut', 'cut']; }
+  else if (shape === 'dot') { V = Array.from({ length: 40 }, (_, i) => { const a = (i / 40) * 2 * PI, w = 1 + (r() - 0.5) * 0.012; return [X * w * cos(a), Y * w * sin(a)]; }); E = V.map(() => 'cut'); }
+  else if (shape === 'heart') {
+    V = Array.from({ length: 56 }, (_, i) => { const a = (i / 56) * 2 * PI; return [(16 * sin(a) ** 3) / 17 * X, (-(13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a)) / 17 - 0.12) * Y * 1.12]; });
+    E = V.map(() => 'cut');
+  } else { // shard（全撕）、chip（小碎塊，剪的）
+    const n = shape === 'chip' ? 3 + floor(r() * 2) : 3 + floor(r() * 4), as = Array.from({ length: n }, (_, i) => ((i + 0.2 + r() * 0.6) / n) * 2 * PI).sort((a, b) => a - b);
+    V = as.map((a) => { const k = 0.78 + r() * 0.22; return [X * k * cos(a), Y * k * sin(a)]; });
+    E = V.map(() => (shape === 'chip' ? 'cut' : 'torn'));
+  }
+  const outline = [], ends = [], tornAmp = endType0 === 'fray' ? 0.35 : 1;
+  for (let i = 0; i < V.length; i++) {
+    const a = V[i], b = V[(i + 1) % V.length], dx = b[0] - a[0], dy = b[1] - a[1], L = hypot(dx, dy) || 1;
+    let nx = dy / L, ny = -dx / L;
+    if ((a[0] + b[0]) * nx + (a[1] + b[1]) * ny < 0) { nx = -nx; ny = -ny; } // 法線朝外
+    if (E[i] === 'cut') { outline.push(a); continue; }
+    const n = max(4, round(L / (lh * 0.018))), seg = [];
+    let walk = 0;
+    for (let j = 0; j < n; j++) {
+      const t = j / n; walk = walk * 0.8 + (r() - 0.5) * lh * 0.014 * tornAmp;
+      const o = j === 0 ? 0 : (walk + (r() - 0.5) * lh * 0.02 * tornAmp + lh * 0.02 * tornAmp * sin(t * 7 + i)) * min(1, t * 6, (1 - t) * 6);
+      seg.push([a[0] + dx * t + nx * o, a[1] + dy * t + ny * o]);
+    }
+    outline.push(...seg);
+    ends.push({ pts: [...seg, b], nx, ny });
+  }
+  const endType = endType0 === 'fray' ? 'fray' : 'torn';
+  return { band: null, outline, mapTop: () => -Y, mapBot: () => Y, creases: cr, ends, endType, rough: 1, flap: null, X, Y };
 }
 
 // 光影：高度場 → 法線 → 漫射＋光澤（＋金屬的環境反射、絨布的掠角柔光）
@@ -677,7 +922,7 @@ function lightCanvas(geom, mat, lh, CW, CH, k, seed, rough, thumb = false) {
 // → 縮圖不必每次畫幾千條線。top：疊在布上的線；holes：要挖掉的孔（透明度）
 const fabCache = new Map();
 function fabricTile(fab, lhPx, seed, plainKind) {
-  const key = fab + '|' + round(lhPx / 4) + '|' + (plainKind ? 1 : 0); // 線距約 4px 一階
+  const key = fab + '|' + round(lhPx / 4) + '|' + (plainKind || fab === 'mesh' ? 1 : 0); // 線距約 4px 一階
   let T = fabCache.get(key);
   if (T) return T;
   const S = 256, top = newCanvas(S, S), hc = newCanvas(S, S);
@@ -780,10 +1025,10 @@ function fabricOps(t, hc, tile, fab, CW, CH, lhPx, r, plainKind = true) {
     }
     t.lineCap = 'butt';
     streaks((CW * CH) / 220, P * 3, 0.1);
-  } else if (fab === 'gauze') { // 紗布：稀疏、線歪歪的、孔透光；整片很柔
+  } else if (fab === 'gauze' || fab === 'mesh') { // 紗布：稀疏、線歪歪的、孔透光；整片很柔
     // 每根線位置偏 ±30% 線距、粗細不一、微微彎；孔＝線與線之間的空隙（所以大小形狀都不一樣，不像紗窗）
-    const P = clamp(lhPx / 10, 3, 9);
-    const mk = (span) => { const a = []; for (let q = -P; q < span + P; q += P) a.push({ q: q + (r() - 0.5) * 0.6 * P, w: P * (0.22 + r() * 0.34), ph: r() * 6, amp: P * (0.06 + r() * 0.16) }); return a; };
+    const MS = fab === 'mesh', P = MS ? clamp(lhPx / 6.5, 4, 16) : clamp(lhPx / 10, 3, 9); // 粗紗網：線粗、格子大、線之間全透明
+    const mk = (span) => { const a = []; for (let q = -P; q < span + P; q += P) a.push({ q: q + (r() - 0.5) * (MS ? 0.4 : 0.6) * P, w: P * (MS ? 0.3 + r() * 0.22 : 0.22 + r() * 0.34), ph: r() * 6, amp: P * (MS ? 0.08 + r() * 0.2 : 0.06 + r() * 0.16) }); return a; };
     const V = mk(CW), Hz = mk(CH);
     const thread = (g, Lst, vertical, wmul, dx = 0) => {
       const len = vertical ? CH : CW;
@@ -797,14 +1042,14 @@ function fabricOps(t, hc, tile, fab, CW, CH, lhPx, r, plainKind = true) {
     // 孔的遮罩：整片蓋一層，再把線擦掉 → 剩下的就是孔
     used.holes = true;
     const Mc = tile ? null : newCanvas(CW, CH), m = tile ? hc : Mc.getContext('2d');
-    m.globalCompositeOperation = 'source-over'; m.fillStyle = `rgba(0,0,0,${plainKind ? 0.62 : 0.1})`; m.fillRect(0, 0, CW, CH);
+    m.globalCompositeOperation = 'source-over'; m.fillStyle = `rgba(0,0,0,${MS ? 0.97 : plainKind ? 0.62 : 0.1})`; m.fillRect(0, 0, CW, CH);
     m.globalCompositeOperation = 'destination-out'; m.strokeStyle = '#000';
     thread(m, V, true, 1); thread(m, Hz, false, 1);
     m.globalCompositeOperation = 'source-over';
     if (!tile) { t.globalCompositeOperation = 'destination-out'; t.drawImage(Mc, 0, 0); Mc.width = 0; }
     // 線的明暗：一側暗、中間亮
     atop();
-    t.strokeStyle = 'rgba(60,45,25,.14)'; thread(t, V, true, 1.1, P * 0.08); thread(t, Hz, false, 1.1, P * 0.08);
+    t.strokeStyle = `rgba(60,45,25,${MS ? 0.2 : 0.14})`; thread(t, V, true, 1.1, P * 0.08); thread(t, Hz, false, 1.1, P * 0.08);
     t.strokeStyle = 'rgba(255,252,242,.38)'; thread(t, V, true, 0.5); thread(t, Hz, false, 0.5);
   } else if (fab === 'burlap') { // 粗麻布：粗線、顏色深淺不一、大孔、毛刺
     const P = clamp(lhPx / 8, 3.5, 10);
@@ -852,8 +1097,8 @@ function renderLayer(L, k) {
   // 1. 花紋畫在攤平的膠帶上，再一欄一欄擠進外形（捏起來的地方花紋跟著擠）
   const P = newCanvas(CW, CH), pt = P.getContext('2d');
   pt.setTransform(k, 0, 0, k, CW / 2, CH / 2);
-  drawPattern(pt, kind, -lw / 2 - mg, -lh / 2, lw + 2 * mg, lh, cols, rng(seed * 11 + 1), k, mat.fab === 'seer' ? 2.2 : 1);
-  geom.stripe = { x0: -lw / 2 - mg, P: lh * 0.3, w: 0.48 }; // 泡泡紗：鼓起的只有白條（和直條紋花紋對齊）
+  const ue = drawPattern(pt, kind, -lw / 2 - mg, -lh / 2, lw + 2 * mg, lh, L.patU || lh, cols, rng(seed * 11 + 1), k, mat.fab === 'seer' ? 2.2 : 1);
+  geom.stripe = { x0: -lw / 2 - mg, P: (kind === 'vstripe' ? ue : lh) * 0.3, w: 0.48 }; // 泡泡紗：鼓起的只有白條（和直條紋花紋對齊）
   const warp = geom.creases && (geom.mapTop(0) !== -lh / 2 || geom.mapTop(lw * 0.3) !== -lh / 2 || geom.mapBot(-lw * 0.2) !== lh / 2);
   if (warp) {
     const sy = CH / 2 - (lh / 2) * k, sh = lh * k;
@@ -895,6 +1140,16 @@ function renderLayer(L, k) {
     toPx(); t.globalCompositeOperation = 'source-atop'; t.fillStyle = 'rgba(25,15,10,.15)'; // 折帶
     t.beginPath(); t.moveTo(x0 - w / 2, y0); t.lineTo(x0 + w / 2, y0); t.lineTo(x1 + w / 2, y1); t.lineTo(x1 - w / 2, y1); t.closePath(); t.fill();
   }
+  // 對折包邊：下面約 38% 是折到背面的那半（淡一點），折線一暗一亮
+  if (geom.fold) {
+    const fy = lh * 0.5 - lh * 0.38;
+    toPx(); t.globalCompositeOperation = 'source-atop';
+    t.fillStyle = 'rgba(255,253,247,.32)'; t.fillRect(-lw, fy, lw * 2, lh);
+    t.fillStyle = 'rgba(40,28,18,.22)'; t.fillRect(-lw, fy - lh * 0.012, lw * 2, lh * 0.02);
+    t.fillStyle = 'rgba(255,255,255,.45)'; t.fillRect(-lw, fy + lh * 0.01, lw * 2, lh * 0.012);
+    const g2 = t.createLinearGradient(0, fy, 0, fy + lh * 0.12); g2.addColorStop(0, 'rgba(40,28,18,.14)'); g2.addColorStop(1, 'rgba(40,28,18,0)');
+    t.fillStyle = g2; t.fillRect(-lw, fy, lw * 2, lh * 0.12);
+  }
   // 5. 邊：長邊有一點厚度、撕邊的纖維、布的鬚邊
   toPx();
   const base = cols[0], light = mix(base, '#ffffff', 0.55);
@@ -902,9 +1157,7 @@ function renderLayer(L, k) {
   t.lineJoin = 'round';
   if (matId === 'plastic') { t.strokeStyle = 'rgba(255,255,255,.75)'; t.lineWidth = max(lh * 0.02, 1 / k); polyPath(t, geom.outline); t.stroke(); }
   else { t.strokeStyle = rgba(mix(base, '#2a1d14', 0.5), matId === 'washi' ? 0.12 : 0.22); t.lineWidth = max(lh * 0.014, 0.8 / k); polyPath(t, geom.outline); t.stroke(); }
-  const ends = geom.endType === 'torn' || geom.endType === 'fray' ? geom.ends : [];
-  ends.forEach((E, si) => {
-    const side = si ? 1 : -1;
+  geom.ends.forEach(({ pts: E, nx: ex, ny: ey }) => {
     if (geom.endType === 'torn') {
       // 撕開的地方：紙變薄、顏色淺（和紙半透明，紙張露出白色紙芯）
       t.globalCompositeOperation = 'source-atop';
@@ -918,8 +1171,8 @@ function renderLayer(L, k) {
       t.beginPath();
       E.forEach(([x, y]) => {
         if (r() > (mat.fringe === 'paper' ? 0.35 : 0.7)) return;
-        const l = lh * (0.008 + r() * (mat.fringe === 'paper' ? 0.015 : 0.03)), a = (r() - 0.5) * 1.6;
-        t.moveTo(x - side * l * 0.3, y); t.quadraticCurveTo(x + side * l * 0.5, y + a * l * 0.3, x + side * cos(a) * l, y + sin(a) * l);
+        const l = lh * (0.008 + r() * (mat.fringe === 'paper' ? 0.015 : 0.03)), a = (r() - 0.5) * 1.6, ca = cos(a), sa = sin(a);
+        t.moveTo(x - ex * l * 0.3, y - ey * l * 0.3); t.quadraticCurveTo(x + ex * l * 0.5 - ey * a * l * 0.3, y + ey * l * 0.5 + ex * a * l * 0.3, x + (ex * ca - ey * sa) * l, y + (ey * ca + ex * sa) * l);
       });
       t.stroke();
     } else { // 鬚邊：一根根線頭
@@ -930,8 +1183,8 @@ function renderLayer(L, k) {
       for (let i = 0; i < E.length; i++) {
         const [x, y] = E[i];
         for (let j = 0; j < (coarse ? 1 : 2); j++) {
-          const yy = y + (r() - 0.5) * lh * 0.02, l = lh * fl * (0.4 + r() * (r() < 0.15 ? 1.6 : 0.8));
-          t.moveTo(x - side * lh * 0.01, yy); t.quadraticCurveTo(x + side * l * 0.6, yy + (r() - 0.5) * l * 0.4, x + side * l, yy + (r() - 0.5) * l * 0.6);
+          const jt = (r() - 0.5) * lh * 0.02, xx = x - ey * jt, yy = y + ex * jt, l = lh * fl * (0.4 + r() * (r() < 0.15 ? 1.6 : 0.8)), q1 = (r() - 0.5) * l * 0.4, q2 = (r() - 0.5) * l * 0.6;
+          t.moveTo(xx - ex * lh * 0.01, yy - ey * lh * 0.01); t.quadraticCurveTo(xx + ex * l * 0.6 - ey * q1, yy + ey * l * 0.6 + ex * q1, xx + ex * l - ey * q2, yy + ey * l + ex * q2);
         }
       }
       t.stroke();
@@ -1036,11 +1289,22 @@ function render(o, w, h, k, thumb = false) {
     const top = o.top || (p.kind === 'plain' ? cols[1] : cols[1] && lum(cols[1]) < 0.85 ? cols[1] : '#f2c230');
     layers.push({ lw: w * 0.97, lh: h * 0.64, cx: 0, cy: h * 0.17, rot: 0.012, shape: 'strip', kind: p.kind, cols, seed });
     layers.push({ lw: w * 0.52, lh: h * 0.42, cx: -w * 0.14, cy: -h * 0.26, rot: -0.035, shape: 'twist', kind: o.pattern2 ? tapeOf(o.pattern2).kind : 'plain', cols: [top, cols[0]], seed: seed + 101, matId: o.material2 });
-  } else layers.push({ lw: w, lh: h, cx: 0, cy: 0, rot: 0, shape, kind: p.kind, cols, seed });
+  } else if (shape === 'confetti') { // 一次散出 3–5 小片
+    const rr = rng(seed * 5 + 77), n = 3 + floor(rr() * 3);
+    for (let i = 0; i < n; i++) {
+      const s2 = h * (0.42 + rr() * 0.16), slot = w / n;
+      layers.push({ lw: s2 * (0.9 + rr() * 0.35), lh: s2, cx: -w / 2 + slot * (i + 0.5) + (rr() - 0.5) * slot * 0.3, cy: (rr() - 0.5) * (h - s2) * 0.9, rot: (rr() - 0.5) * 1.4, shape: 'chip', kind: p.kind, cols, seed: seed + i * 13 });
+    }
+  } else if (shape === 'cross') { // 兩條交叉：第二條半透明疊上去，交疊處比較深
+    const a = Math.atan2(h, w) * 0.9, len = hypot(w, h) * 0.86, sh = min(w, h) * 0.3;
+    layers.push({ lw: len, lh: sh, cx: 0, cy: 0, rot: a, shape: 'strip', kind: p.kind, cols, seed });
+    layers.push({ lw: len, lh: sh, cx: 0, cy: 0, rot: -a, shape: 'strip', kind: p.kind, cols, seed: seed + 7, over: true });
+  } else layers.push({ lw: w, lh: h, cx: 0, cy: 0, rot: 0, shape: shape === 'hair' ? 'thin' : shape, kind: p.kind, cols, seed });
   const mg = h * 0.25, CW = ceil((w + 2 * mg) * k), CH = ceil((h + 2 * mg) * k);
   const out = newCanvas(CW, CH), g = out.getContext('2d');
   for (const L of layers) {
     L.matId = MAT[L.matId] ? L.matId : material; L.thumb = thumb;
+    L.patU = (o.patU || h) * (L.lh / h); // 花紋基準跟著這一層的高（預設＝層高；有 baseH／patScale 時照它）
     const mat = MAT[L.matId], R = renderLayer(L, k);
     const lift = shape === 'crumple' || shape === 'pinch' || L.shape === 'twist' ? 1.35 : 1;
     g.save();
@@ -1048,8 +1312,8 @@ function render(o, w, h, k, thumb = false) {
     g.translate(L.cx, L.cy); g.rotate(L.rot);
     if (thumb) {
       // 縮圖：陰影不用 shadowBlur（很慢）——把膠帶縮成 1/6 塗黑、再放大回來（放大時的內插就是模糊）
-      const q = 6, sw = max(2, ceil(R.c.width / q)), shh = max(2, ceil(R.c.height / q)), sc = newCanvas(sw, shh), sg = sc.getContext('2d');
-      sg.drawImage(R.c, 0, 0, sw, shh); sg.globalCompositeOperation = 'source-in'; sg.fillStyle = 'rgb(45,32,22)'; sg.fillRect(0, 0, sw, shh);
+      const q = 4, sw = max(2, ceil(R.c.width / q)), shh = max(2, ceil(R.c.height / q)), sc = newCanvas(sw, shh), sg = sc.getContext('2d');
+      sg.imageSmoothingEnabled = true; sg.imageSmoothingQuality = 'high'; sg.drawImage(R.c, 0, 0, sw, shh); sg.globalCompositeOperation = 'source-in'; sg.fillStyle = 'rgb(45,32,22)'; sg.fillRect(0, 0, sw, shh);
       g.globalAlpha = mat.shadow * lift * 0.9; g.imageSmoothingEnabled = true;
       const dx = L.lh * 0.008, dy = L.lh * 0.025 * lift, gr = L.lh * 0.03 * lift;
       g.drawImage(sc, -R.W / 2 + dx - gr, -R.H / 2 + dy - gr, R.W + gr * 2, R.H + gr * 2);
@@ -1057,14 +1321,18 @@ function render(o, w, h, k, thumb = false) {
       g.shadowColor = `rgba(45,32,22,${(mat.shadow * lift).toFixed(3)})`;
       g.shadowBlur = L.lh * 0.07 * k * lift; g.shadowOffsetY = L.lh * 0.025 * k * lift; g.shadowOffsetX = L.lh * 0.008 * k;
     }
-    g.globalAlpha = mat.alpha * (p.alpha || 1);
+    g.globalAlpha = mat.alpha * (p.alpha || 1) * (L.over ? 0.82 : 1);
     g.drawImage(R.c, -R.W / 2, -R.H / 2, R.W, R.H);
+    if (L.over) { g.shadowColor = 'transparent'; g.globalCompositeOperation = 'multiply'; g.globalAlpha = 0.28; g.drawImage(R.c, -R.W / 2, -R.H / 2, R.W, R.H); }
     g.restore();
   }
   return { c: out, W: CW / k, H: CH / k };
 }
-// drawTape(ctx, w, h, { shape, pattern, color, color2, material, seed })
+// drawTape(ctx, w, h, { shape, pattern, color, color2, material, seed, patScale, baseH, quality })
 //   以 (0,0) 為中心、寬 w 高 h。pattern：TAPE_PATTERNS 的 id（或物件）；color：底色；color2：花紋色（兩張疊貼時也是上層的顏色）
+//   patScale：花紋大小 0.5–2（預設 1）；baseH：形狀「原本」的高（同 w、h 的單位，預設＝h）。
+//     app 改寬度時 h = unit × tapeAspect(shape) × aspect，baseH 傳 unit × tapeAspect(shape) → 花紋大小不變，只是排更多。
+//   花紋實際大小另有絕對上下限（相對 h，見 PAT_SIZE），輸出至少 3px；材質紋理、皺褶不受 patScale 影響。
 //   另外可選：pattern2（疊貼上層的花紋）、top（疊貼上層顏色）、material2（疊貼上層材質）
 // 舊用法：drawTape(ctx, w, h, tapeDef, color, seed, material)
 export function drawTape(ctx, w, h, a, color, seed, material) {
@@ -1080,7 +1348,10 @@ export function drawTape(ctx, w, h, a, color, seed, material) {
   B = min(B, 2600, 1500 / ratio);
   // 縮圖等級：0 完整；1 輕量（≤600 裝置像素：小光影圖、粗欄位、小陰影，皺褶位置不變）；2 面板小縮圖（≤360 或 quality:'thumb'：再少一半皺褶）
   const thumb = o.quality === 'full' ? 0 : o.quality === 'thumb' || B <= 360 ? 2 : B <= 600 ? 1 : 0;
-  const key = [o.shape, typeof o.pattern === 'object' ? o.pattern?.id : o.pattern, o.color, o.color2, o.material, o.seed, o.pattern2, o.top, o.material2, ratio.toFixed(3), round(B), thumb].join('|');
+  // 花紋大小：以「形狀原本的高」baseH × patScale 為準 → 改寬度（h 變）花紋不跟著放大
+  const patScale = clamp(+o.patScale || 1, 0.5, 2), baseH = o.baseH > 0 ? o.baseH : h;
+  o = { ...o, patU: baseH * patScale * (B / w) };
+  const key = [patScale.toFixed(2), (baseH / h).toFixed(3), o.shape, typeof o.pattern === 'object' ? o.pattern?.id : o.pattern, o.color, o.color2, o.material, o.seed, o.pattern2, o.top, o.material2, ratio.toFixed(3), round(B), thumb].join('|');
   const base = key.slice(0, key.lastIndexOf('|', key.lastIndexOf('|') - 1));
   let R = cache.get(key);
   if (R) { cache.delete(key); cache.set(key, R); } else {
