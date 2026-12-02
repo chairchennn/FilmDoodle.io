@@ -9,7 +9,8 @@ import { drawOverlay } from './overlay.js';
 import {
   FRAMES, FRAME_COLORS, FREE_RATIO_FRAMES, cropAspect, computeCrop, layoutFrame, drawFrameBack, drawFrameFront, photoClip,
 } from './frames.js';
-import { TAPE_SHAPES, TAPE_PATTERNS, TAPE_COLORS, TAPE_MATERIALS, TAPE_MATERIAL_COLORWAYS, tapeOf, tapeAspect, drawTape } from './tape.js';
+import { TAPE_SHAPES, TAPE_PATTERNS, TAPE_COLORS, TAPE_MATERIALS, TAPE_MATERIAL_COLORWAYS, TAPE_SHAPE_GROUPS, TAPE_PATTERN_GROUPS, tapeOf, tapeAspect, drawTape } from './tape.js';
+import { PAPER_COLORS } from './paper.js';
 import { STICKERS, CATEGORIES, HIDDEN_CATS, HIDDEN_IDS, PALETTE, drawStickerDef, stickerBox, isRecolorable } from './stickers.js';
 import { FOUR_LAYOUTS, PAPERS, fourLayout, drawPaper, drawPaperFront, cellCrop } from './fourcut.js';
 import { readPhotoDate } from './exif.js';
@@ -51,7 +52,7 @@ const PANE_INFO = {
   sticker: ['貼圖', '點一下貼到照片上'],
   frame: ['相框', '相框樣式、相紙與相機日期'],
   crop: ['裁切', '取景、剪下形狀、剪過的'],
-  tape: ['紙膠帶', '① 貼法 → ② 花紋 → ③ 配色，再按「貼到照片上」'],
+  tape: ['紙膠帶', '① 形狀 → ② 花紋 → ③ 配色，再按「貼到照片上」'],
   glue: ['膠水・圖層', '上面的在最上層；黏住的不會被拖動'],
 };
 const FIXED_RATIO = { film35: '3:2', film35neg: '3:2', slide: '3:2', film120: '1:1', polaroid: '1:1', square: '1:1', mini: '約 3:4', wide: '約 16:10' };
@@ -108,7 +109,7 @@ const state = {
   doodle: { preset: 'pencil', pack: 'pencil', layout: 'edge', count: 16, countTouched: false, scale: 100, spacing: 1, seed: 1, glow: null },
   frame: { id: 'none', color: FRAME_COLORS[0], slideColor: '#f4f1ea', archColor: '#a99bc5', caption: '', filmNo: 12, crop: XF0(), seed: 7, ratio: 0, paper: 'dots' },
   cropCell: 0,
-  tools: { order: [...TOOLS], hidden: [] }, cropMode: 'frame', tapeMat: 'washi', tapeShape: 'strip', tapePattern: 'tp_plain', tapeWay: 0, tapeAspect: 1, tapePatScale: 1, tool: 'crop', zoom: 1, filmCell: -1,
+  tools: { order: [...TOOLS], hidden: [] }, cropMode: 'frame', tapeMat: 'washi', tapeShape: 'strip', tapePattern: 'tp_plain', tapeWay: 0, tapeAspect: 1, tapePatScale: 1, tapeCustom: ['#F4EEDF', '#CB8875'], tapeRecent: [], tapeShapeCat: null, tapePatCat: null, tool: 'crop', zoom: 1, filmCell: -1,
   date: { on: false, value: todayISO(), format: 'yy', color: 'orange', pos: 'br', size: 'md' },
   glow: true,
   stickers: [], stash: { single: [], four: [] }, selected: null,
@@ -163,7 +164,10 @@ function loadPrefs() {
     if (TAPE_MATERIALS.some(([id]) => id === p.tapeMat)) state.tapeMat = p.tapeMat;
     if (TAPE_SHAPES.some((x) => x.id === p.tapeShape)) state.tapeShape = p.tapeShape;
     if (TAPE_PATTERNS.some((x) => x.id === p.tapePattern)) state.tapePattern = p.tapePattern;
-    if (Number.isInteger(p.tapeWay) && p.tapeWay >= 0 && p.tapeWay < tapeWays().length) state.tapeWay = p.tapeWay;
+    const hex = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+    if (Array.isArray(p.tapeCustom) && p.tapeCustom.length === 2 && p.tapeCustom.every(hex)) state.tapeCustom = p.tapeCustom.slice();
+    if (Array.isArray(p.tapeRecent)) state.tapeRecent = p.tapeRecent.filter((id) => TAPE_PATTERNS.some((x) => x.id === id)).slice(0, 8);
+    if (Number.isInteger(p.tapeWay) && p.tapeWay >= -1 && p.tapeWay < tapeWays().length) state.tapeWay = p.tapeWay;
     if (typeof p.tapeAspect === 'number' && p.tapeAspect >= 0.6 && p.tapeAspect <= 1.8) state.tapeAspect = Math.round(p.tapeAspect * 10) / 10;
     if (typeof p.tapePatScale === 'number' && p.tapePatScale >= 0.5 && p.tapePatScale <= 2) state.tapePatScale = Math.round(p.tapePatScale * 10) / 10;
     if (p.ver !== 8 && state.doodle.preset === 'none') Object.assign(state.doodle, { preset: 'pencil', pack: 'pencil', layout: 'edge', count: 16 }); // 文具面板不記，下次打開回到主工具
@@ -180,7 +184,7 @@ function savePrefs() {
       localStorage.setItem(STORE_KEY, JSON.stringify({
         preset: state.preset, adj: state.adj, mode: state.mode,
         frame: { id: f.id, color: f.color, slideColor: f.slideColor, archColor: f.archColor, ratio: f.ratio, paper: f.paper },
-        tools: state.tools, ver: 8, tapeMat: state.tapeMat, tapeShape: state.tapeShape, tapePattern: state.tapePattern, tapeWay: state.tapeWay, tapeAspect: state.tapeAspect, tapePatScale: state.tapePatScale,
+        tools: state.tools, ver: 8, tapeMat: state.tapeMat, tapeShape: state.tapeShape, tapePattern: state.tapePattern, tapeWay: state.tapeWay, tapeAspect: state.tapeAspect, tapePatScale: state.tapePatScale, tapeCustom: state.tapeCustom, tapeRecent: state.tapeRecent,
         date: { on: d.on, format: d.format, color: d.color, pos: d.pos, size: d.size },
         glow: state.glow, tab: TABS.includes(state.tab) ? state.tab : 'film',
         doodle: { ...state.doodle, seed: 1 },
@@ -2871,7 +2875,8 @@ function tapeThumb(key, w, h, opts, urgent = false, onDone = null) {
 }
 // ③ 配色＝這個材質搭好的顏色（燈芯絨、泡泡紗、粗麻布…，排前面）＋這個花紋搭好的顏色
 function tapeWays(pid = state.tapePattern, mat = state.tapeMat) { return [...(TAPE_MATERIAL_COLORWAYS?.[mat] || []), ...tapeOf(pid).colorways]; }
-const tapeWayOf = (pid, k, mat = state.tapeMat) => { const ways = tapeWays(pid, mat); return ways[Math.min(k, ways.length - 1)] || ways[0]; };
+// k = -1：「＋自己配」的顏色
+const tapeWayOf = (pid, k, mat = state.tapeMat) => { if (k === -1) return state.tapeCustom; const ways = tapeWays(pid, mat); return ways[Math.min(k, ways.length - 1)] || ways[0]; };
 let tapeWayManual = false; // 使用者自己點過配色：換材質時不要改掉
 // 換材質：有自己配色的材質→跳到它的第一組（除非自己選過配色）；其他時候盡量留著同一組顏色
 function setTapeMat(id) {
@@ -2879,6 +2884,7 @@ function setTapeMat(id) {
   state.tapeMat = id;
   if (id === had) return;
   const ways = tapeWays(), same = ways.findIndex((w) => w[0] === cur[0] && (w[1] || w[0]) === (cur[1] || cur[0]));
+  if (state.tapeWay === -1) return; // 自己配的顏色留著
   if (TAPE_MATERIAL_COLORWAYS?.[id] && !tapeWayManual) state.tapeWay = 0;
   else state.tapeWay = Math.max(0, same);
 }
@@ -2926,7 +2932,19 @@ function syncTapeFromSticker(st) {
   const ways = tapeWays(p.id, state.tapeMat);
   let k = ways.findIndex((w) => w[0] === st.color && (w[1] || w[0]) === (st.color2 || st.color));
   if (k < 0) k = ways.findIndex((w) => w[0] === st.color);
-  state.tapeWay = Math.max(0, k);
+  if (k < 0) { state.tapeCustom = [st.color, st.color2 || st.color]; k = -1; } // 自己配的
+  state.tapeWay = k;
+}
+function catChips(box, groups, cur, onPick) {
+  box.innerHTML = '';
+  box.hidden = groups.length < 2;
+  for (const [id, name] of groups) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip'; b.textContent = name; b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', String(id === cur));
+    b.addEventListener('click', () => onPick(id));
+    box.append(b);
+  }
 }
 function tapeBtn(label, canvas, checked, onClick, extraClass = '') {
   const b = document.createElement('button');
@@ -2947,22 +2965,32 @@ function buildTapeUI() {
   const sel = tapeEditing();
   if (sel) syncTapeFromSticker(sel);
   const pick = (fn) => () => { fn(); applyTapeToSelected(); buildTapeUI(); savePrefs(); };
-  // ① 貼法與形狀（用目前選的花紋和顏色畫）
+  // ① 形狀：分類（長條／造型）＋一排；縮圖只畫目前分類（用目前選的花紋和顏色畫）
+  const groupOf = (list, id) => list.find((x) => x.id === id)?.group;
+  const shapeGroups = TAPE_SHAPE_GROUPS || [['strip', '長條']];
+  if (!state.tapeShapeCat || !shapeGroups.some(([g]) => g === state.tapeShapeCat)) state.tapeShapeCat = groupOf(TAPE_SHAPES, state.tapeShape) || shapeGroups[0][0];
+  catChips($('#tapeShapeCats'), shapeGroups, state.tapeShapeCat, (g) => { state.tapeShapeCat = g; buildTapeUI(); });
   const shapes = $('#tapeShapes');
   shapes.innerHTML = '';
-  for (const sh of TAPE_SHAPES) {
+  for (const sh of TAPE_SHAPES.filter((x) => (x.group || 'strip') === state.tapeShapeCat)) {
     const o = tapeOpts(sh.id);
     const c = tapeThumb(['s', sh.id, o.pattern, o.color, o.color2, o.material].join('|'), 200, 96, o);
     shapes.append(tapeBtn(sh.name, c, sh.id === state.tapeShape, pick(() => { state.tapeShape = sh.id; })));
   }
-  // ② 花紋（用長條畫，每種花紋的第一組配色）
+  // ② 花紋：最近用過、素色、格紋、條紋點點、圖案、布與紙
+  const patGroups = [...(state.tapeRecent.length ? [['recent', '最近用過']] : []), ...(TAPE_PATTERN_GROUPS || [])];
+  if (!state.tapePatCat || !patGroups.some(([g]) => g === state.tapePatCat)) state.tapePatCat = groupOf(TAPE_PATTERNS, state.tapePattern) || patGroups[0]?.[0];
+  catChips($('#tapePatCats'), patGroups, state.tapePatCat, (g) => { state.tapePatCat = g; buildTapeUI(); });
   const grid = $('#tapeGrid');
   grid.innerHTML = '';
-  for (const p of TAPE_PATTERNS) {
+  const patList = state.tapePatCat === 'recent' ? state.tapeRecent.map((id) => TAPE_PATTERNS.find((x) => x.id === id)).filter(Boolean)
+    : TAPE_PATTERNS.filter((x) => !TAPE_PATTERN_GROUPS || (x.group || 'plain') === state.tapePatCat);
+  for (const p of patList) {
     const pm = p.material || state.tapeMat, o = tapeOpts('strip', p.id, (TAPE_MATERIAL_COLORWAYS?.[pm] || []).length, pm); // 花紋縮圖用花紋自己的第一組顏色
     const c = tapeThumb(['p', p.id, o.material].join('|'), 200, 72, o);
     grid.append(tapeBtn(p.name, c, p.id === state.tapePattern, pick(() => {
-      state.tapePattern = p.id; state.tapeWay = 0; tapeWayManual = false;
+      state.tapePattern = p.id; if (state.tapeWay !== -1) state.tapeWay = 0; tapeWayManual = false;
+      state.tapeRecent = [p.id, ...state.tapeRecent.filter((x) => x !== p.id)].slice(0, 8);
       if (p.material) setTapeMat(p.material);
     })));
   }
@@ -2980,6 +3008,23 @@ function buildTapeUI() {
     b.addEventListener('click', pick(() => { state.tapeWay = k; tapeWayManual = true; }));
     ways.append(b);
   });
+  // 最後一格「＋自己配」：底色／花紋色兩排（色紙同一組 24 色）
+  const own = document.createElement('button');
+  own.type = 'button'; own.className = 'tape-way own';
+  own.setAttribute('role', 'radio'); own.setAttribute('aria-checked', String(state.tapeWay === -1)); own.setAttribute('aria-label', '自己配顏色');
+  own.textContent = '＋';
+  if (state.tapeWay === -1) own.style.background = `linear-gradient(135deg, ${state.tapeCustom[0]} 0 50%, ${state.tapeCustom[1]} 50% 100%)`;
+  own.addEventListener('click', () => { state.tapeWay = -1; tapeWayManual = true; applyTapeToSelected(); buildTapeUI(); savePrefs(); });
+  ways.append(own);
+  const custom = $('#tapeCustom');
+  custom.hidden = state.tapeWay !== -1;
+  if (!custom.hidden) {
+    const cols = PAPER_COLORS.map((c) => c.hex);
+    const set = (i) => (c) => { state.tapeCustom = i ? [state.tapeCustom[0], c] : [c, state.tapeCustom[1]]; applyTapeToSelected(); buildTapeUI(); savePrefs(); };
+    buildSwatches($('#tapeCustomBase'), cols, state.tapeCustom[0], set(0));
+    buildSwatches($('#tapeCustomInk'), cols, state.tapeCustom[1], set(1));
+    $$('#tapeCustom .swatch').forEach((b) => { const pc = PAPER_COLORS.find((c) => c.hex.toLowerCase() === b.getAttribute('aria-label').toLowerCase()); if (pc) b.setAttribute('aria-label', pc.name); });
+  }
   // 材質
   const mats = $('#tapeMats');
   if (!mats.children.length) {

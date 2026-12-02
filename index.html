@@ -356,16 +356,24 @@
             <p class="hint" id="tapeEditNote" aria-live="polite"></p>
           </div>
           <div class="sub first">
-            <span class="sub-label">① 貼法與形狀</span>
-            <div class="tape-grid tape-shapes" id="tapeShapes" role="radiogroup" aria-label="貼法與形狀"></div>
+            <span class="sub-label">① 形狀</span>
+            <div class="chips tape-cats" id="tapeShapeCats" role="tablist" aria-label="形狀分類"></div>
+            <div class="tape-grid tape-shapes" id="tapeShapes" role="radiogroup" aria-label="形狀"></div>
           </div>
           <div class="sub">
             <span class="sub-label">② 花紋</span>
+            <div class="chips tape-cats" id="tapePatCats" role="tablist" aria-label="花紋分類"></div>
             <div class="tape-grid" id="tapeGrid" role="radiogroup" aria-label="花紋"></div>
           </div>
           <div class="sub">
             <span class="sub-label">③ 配色</span>
             <div class="tape-ways" id="tapeWays" role="radiogroup" aria-label="配色"></div>
+            <div class="tape-custom" id="tapeCustom" hidden>
+              <span class="sub-label">底色</span>
+              <div class="swatches small" id="tapeCustomBase" role="radiogroup" aria-label="自己配：底色"></div>
+              <span class="sub-label">花紋色</span>
+              <div class="swatches small" id="tapeCustomInk" role="radiogroup" aria-label="自己配：花紋色"></div>
+            </div>
           </div>
           <label class="slider tape-slider">
             <span class="s-label">膠帶寬度</span>
