@@ -1070,6 +1070,32 @@ export const MOTIF_STIPPLE2 = [
     for (let i = 2; i < 16; i++) { const [p, a] = onStem(st, i / 16); d += leafLine(p, at(p, a - 1.1, 9), 2.6) + leafLine(p, at(p, a + 1.1, 9), 2.6); }
     return [{ d: curve(st) + d }, { d: circle(40, 40, 2) + circle(54, 56, 2) + circle(38, 70, 1.8), accent: true }];
   })()),
+  // 第十三版：真正從頂邊垂下來的植物（hang: true，圖的上緣貼著照片頂邊；不再把一般植物倒過來掛）
+  { ...sp2('sp_wisteria', '紫藤', (() => {
+    const top = [[4, 6], [30, 2], [60, 8], [96, 4]];
+    let d = '', fl = '';
+    [[22, 4, 96], [48, 6, 120], [74, 6, 88]].forEach(([x, y0, y1], k) => {
+      const st = [[x, y0], [x + 3, (y0 + y1) / 2], [x - 2 + k, y1]];
+      d += curve(st);
+      for (let i = 0; i < 9; i++) { const [p, a] = onStem(st, 0.12 + i * 0.1), w = 9 - i * 0.7; fl += leafLine(p, at(p, a + 1.3, w), 3.4) + leafLine(p, at(p, a - 1.3, w), 3.4); }
+    });
+    return [{ d: curve(top) + d }, { d: fl, accent: 'tint' }, { d: leafLine([36, 4], [42, 20], 7, 2) + leafLine([64, 7], [58, 22], 7, -2) }];
+  })()), hang: true },
+  { ...sp2('sp_ivy', '常春藤垂枝', (() => {
+    const st = [[30, 0], [36, 30], [28, 64], [40, 96], [34, 128]], st2 = [[60, 0], [66, 26], [74, 50]];
+    const ivy = (p, a, s0) => { const q = at(p, a, s0); return leafLine(p, q, s0 * 0.9, 2) + leafLine(q, at(q, a - 0.9, s0 * 0.6), s0 * 0.5) + leafLine(q, at(q, a + 0.9, s0 * 0.6), s0 * 0.5); };
+    let d = '';
+    [0.15, 0.3, 0.45, 0.6, 0.75, 0.9].forEach((u, i) => { const [p, a] = onStem(st, u); d += ivy(p, a + (i % 2 ? 1.3 : -1.3), 11 - i * 0.8); });
+    [0.4, 0.8].forEach((u, i) => { const [p, a] = onStem(st2, u); d += ivy(p, a + (i % 2 ? 1.2 : -1.2), 9); });
+    const curl = curve([[74, 50], [80, 56], [78, 62], [73, 60], [75, 56]]);
+    return [{ d: curve(st) + curve(st2) + curl }, { d }];
+  })()), hang: true },
+  { ...sp2('sp_bellvine', '垂下的鈴蘭枝', (() => {
+    const st = [[44, 0], [50, 30], [62, 60], [80, 78], [92, 74]];
+    let d = '', bells = '';
+    [0.3, 0.45, 0.6, 0.75, 0.9].forEach((u) => { const [p] = onStem(st, u), q = [p[0] - 1, p[1] + 7]; d += `M${pt(p)}L${pt(q)}`; bells += `M${pt([q[0] - 5, q[1]])}C${pt([q[0] - 5, q[1] + 11])} ${pt([q[0] + 5, q[1] + 11])} ${pt([q[0] + 5, q[1]])}Z`; });
+    return [{ d: curve(st) + d + leafLine([47, 16], [30, 44], 12, 3) + leafLine([52, 34], [40, 70], 10, 2) + curve([[92, 74], [98, 80], [94, 86], [90, 82]]) }, { d: bells, accent: true }];
+  })()), hang: true },
 ];
 
 // =====================================================================
@@ -1083,7 +1109,7 @@ export const PACKS_V9 = {
   // 8-bit 像素：色票的低飽和色；像素格看得到
   pixel: {
     name: '8-bit 像素', glow: 0, noGlow: true,
-    sizes: { small: [0.07, 0.09], medium: [0.095, 0.12], large: [0.14, 0.17] },
+    sizes: { small: [0.085, 0.1], medium: [0.1, 0.125], large: [0.14, 0.17] }, contrast: true,
     colors: ['#D9A3A0', '#E9D79A', '#A99BC5', '#9CB9D0', '#A6B58A', '#CB8875'], recolor: 0.35,
     small: each(['px_sparkle', 'px_heart', 'px_star', 'px_note', 'px_drop', 'px_clover', 'px_cherry', 'px_snow', 'px_gem', 'px_leaf', 'px_pear']),
     medium: each(['px_flower', 'px_daisy', 'px_moon', 'px_mushroom', 'px_bird', 'px_tulip', 'px_butterfly', 'px_cup', 'px_apple', 'px_bow', 'px_letter', 'px_cloud', 'px_pear', 'px_candle', 'px_umbrella']),
@@ -1093,7 +1119,7 @@ export const PACKS_V9 = {
   // 連連看星星：淡藍色鉛筆、編號點、水鑽
   dotstar: {
     name: '連連看星星', glow: 0, noGlow: true,
-    sizes: { small: [0.07, 0.1], medium: [0.13, 0.18], large: [0.22, 0.3] },
+    sizes: { small: [0.08, 0.1], medium: [0.12, 0.16], large: [0.18, 0.24] },
     colors: ['#86ADD5', '#9CB9D0', '#7FA3CC'], recolor: 0.3,
     small: each(['ds_dot7', 'ds_dot12', 'ds_dot3', 'ds_fill_s', 'ds_hatch_s', 'ds_line_s', 'ds_spark', 'ds_star8', 'ds_heart_hatch']),
     medium: each(['ds_twin', 'ds_comet', 'ds_gem_star', 'ds_gem_spark', 'ds_gem_ring', 'ds_moon', 'ds_planet', 'ds_connect2', 'ds_gem_arc', 'ds_gem_moon', 'ds_fill_s', 'ds_hatch_s',
@@ -1102,22 +1128,23 @@ export const PACKS_V9 = {
     // ds_shoot（流星）只當單張貼圖、不進塗鴉框：避免和編號點排在一起（侵權審查）
     max: { ...once(ART_DOTSTAR), ds_fill_s: 3, ds_hatch_s: 3, ds_line_s: 3, ds_spark: 2 },
   },
-  // 蠟筆貓咪：每隻顏色不同、姿勢不同（同一張照片每隻最多一次）
+  // 蠟筆貓咪（第十三版整套重畫，素材在 art/cats13.js）：大小差不到 1.9 倍（參考圖 28），站姿貓腳踩底邊，旋轉很小
   cats: {
-    name: '蠟筆貓咪', glow: 0, noGlow: true,
-    sizes: { small: [0.12, 0.15], medium: [0.17, 0.22], large: [0.26, 0.34] },
-    colors: [C_TEAL, C_BRICK, C_YEL, C_GRN, C_ORG, C_GRAY, C_PINK, C_PURP, C_LIME, C_BRN, C_BLUE, C_SAND, C_ROSE, C_SLATE, C_MAUVE], recolor: 0.6,
-    keepColor: ['cat_walk', 'cat_long', 'cat_hang', 'cat_stand'], // 這幾隻固定顏色（換色可能撞到參考圖的配色）
-    anchors: { cat_peek: 'bottom' },
-    small: each(['cat_kitten', 'cat_face', 'cat_loaf', 'cat_sleep', 'cat_back', 'cat_lick']),
-    medium: each(['cat_walk', 'cat_sitfront', 'cat_jump', 'cat_crouch', 'cat_roll', 'cat_peek', 'cat_stand', 'cat_arch', 'cat_run', 'cat_sitside', 'cat_box', 'cat_yarn', 'cat_star', 'cat_dance', 'cat_tiptoe',
-      'cat_lookup', 'cat_peer', 'cat_lick', 'cat_chase', 'cat_turn']),
-    large: each(['cat_long', 'cat_stretch', 'cat_sunbathe', 'cat_flop', 'cat_hang', 'cat_jump', 'cat_walk']),
-    max: once(ART_CATS),
+    name: '蠟筆貓咪', glow: 0, noGlow: true, maxRot: 0.12, areaSize: true, bleed: 0.12,
+    sizes: { small: [0.16, 0.19], medium: [0.19, 0.23], large: [0.23, 0.28] },
+    colors: ['#CB8875', '#D9B04A', '#A6B58A', '#A99BC5', '#6F8FC4', '#E7A3B3', '#8B5B3F', '#65645D', '#B4C85A'], recolor: 0.75, contrast: true,
+    anchors: Object.fromEntries(['c13_walk', 'c13_sniff', 'c13_trot', 'c13_arch', 'c13_stripewalk', 'c13_lookback', 'c13_pounce', 'c13_peek'].map((id) => [id, 'bottom'])),
+    small: { ...each(['c13_kitten', 'c13_loaf', 'c13_curl', 'c13_peek', 'c13_it_yarn', 'c13_it_paws', 'c13_lie', 'c13_box']), ...each(['c13_it_box', 'c13_it_basket', 'c13_it_cushion', 'c13_it_bowl'], 0.4) },
+    medium: each(['c13_walk', 'c13_sniff', 'c13_trot', 'c13_arch', 'c13_stripewalk', 'c13_lookback', 'c13_sitside', 'c13_sittail', 'c13_lick', 'c13_checksit',
+      'c13_front', 'c13_frontclose', 'c13_back', 'c13_roll', 'c13_pounce', 'c13_yarn', 'c13_book', 'c13_basket']),
+    large: each(['c13_walk', 'c13_twins', 'c13_vase', 'c13_basket', 'c13_book', 'c13_trot']),
+    max: Object.fromEntries(['c13_walk', 'c13_sniff', 'c13_trot', 'c13_arch', 'c13_stripewalk', 'c13_lookback', 'c13_sitside', 'c13_sittail', 'c13_lick', 'c13_checksit',
+      'c13_front', 'c13_frontclose', 'c13_kitten', 'c13_back', 'c13_loaf', 'c13_curl', 'c13_roll', 'c13_pounce', 'c13_lie', 'c13_peek', 'c13_twins', 'c13_basket',
+      'c13_book', 'c13_vase', 'c13_box', 'c13_yarn', 'c13_it_yarn', 'c13_it_paws'].map((id) => [id, 1])),
   },
 };
 export const PRESETS_V9 = [
-  { id: 'pixel', name: '8-bit 像素', pack: 'pixel', layout: 'edge', count: 16 },
-  { id: 'dotstar', name: '連連看星星', pack: 'dotstar', layout: 'top', count: 12 },
-  { id: 'cats', name: '蠟筆貓咪', pack: 'cats', layout: 'edge', count: 9 },
+  { id: 'pixel', name: '8-bit 像素', pack: 'pixel', layout: 'edge', count: 16, maxCount: 24 },
+  { id: 'dotstar', name: '連連看星星', pack: 'dotstar', layout: 'top', count: 12, maxCount: 18 },
+  { id: 'cats', name: '蠟筆貓咪', pack: 'cats', layout: 'edge', count: 7, maxCount: 10 },
 ];

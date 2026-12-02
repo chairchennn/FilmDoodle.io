@@ -291,74 +291,97 @@ export function drawCrossStitch(ctx, W, H, o) {
   ctx.restore();
 }
 
-// ---------- 點描線稿：沿著線條密密灑白色小方點與小十字，花頭一團一團、帶檸檬黃，整片微微發亮 ----------
-// 參考圖 12：線是兩三排錯開的小點串成的；花頭是很密的一團（白＋黃），外圍散開；點本身有一圈柔光。
-// 先把所有點畫在另一張畫布，再「光暈一次＋清楚一次」貼回去（shadowBlur，各瀏覽器都支援）。
+// ---------- 點描線稿（第十三版重寫）：一顆一顆數得出來的小方點與小十字，莖是一列一列的點 ----------
+// 參考圖 12（只學技法）：點之間有縫；花頭是從花心放射的點線花瓣，內側檸檬黃、外側白，花瓣之間看得到照片。
+// 光暈：外層很淡、內層貼著點，點本身邊緣清楚（只用 shadowBlur，iPhone 也支援；不用 ctx.filter）。
 // 把一枝點描植物的點撒到 lx 上（toXY：圖案座標 → 畫布像素；dot：點的大小，像素）
-function stippleDots(lx, def, toXY, dot, r, white = '#ffffff', yellow = '#e8f046') {
-  const put = (X, Y, d, col, a) => {
+function stippleDots(lx, def, toXY, dot, r, white = '#ffffff', yellow = '#E4EC5A') {
+  const put = (X, Y, d, col, a, cross = r() < 0.2) => {
     lx.fillStyle = col;
     lx.globalAlpha = a;
-    if (r() < 0.2) { // 小十字
-      lx.fillRect(X - d, Y - d * 0.22, d * 2, d * 0.44);
-      lx.fillRect(X - d * 0.22, Y - d, d * 0.44, d * 2);
+    if (cross) { // 小十字
+      lx.fillRect(X - d * 0.75, Y - d * 0.18, d * 1.5, d * 0.36);
+      lx.fillRect(X - d * 0.18, Y - d * 0.75, d * 0.36, d * 1.5);
     } else lx.fillRect(X - d / 2, Y - d / 2, d, d);
   };
-  def.parts.forEach((p) => {
-    const accent = p.accent;
-    for (const sp of flattenPath(p.d, 1)) {
-      const pts = sp.pts.map(([x, y]) => toXY(x, y));
-      let acc = 0;
-      for (let n = 1; n < pts.length; n++) {
-        const [x0, y0] = pts[n - 1], [x1, y1] = pts[n], len = Math.hypot(x1 - x0, y1 - y0);
-        if (!len) continue;
-        const nx = -(y1 - y0) / len, ny = (x1 - x0) / len;
-        acc += len;
-        const step = dot * (accent ? 0.4 : 0.55);
-        while (acc > step) {
-          acc -= step;
-          const t = 1 - acc / len, X = x0 + (x1 - x0) * t, Y = y0 + (y1 - y0) * t;
-          // 線：兩排平行、錯開的點（參考圖的莖是雙線點串）；花頭在法線方向散得更開
-          const off = accent ? (r() - 0.5) * dot * 2.6 : (r() < 0.5 ? -1 : 1) * dot * (0.75 + r() * 0.3), along = (r() - 0.5) * dot * 0.8;
-          const d = dot * (0.55 + r() * r() * 1.1);
-          put(X + nx * off + (x1 - x0) / len * along, Y + ny * off + (y1 - y0) / len * along, d, accent && r() < 0.24 ? yellow : white, 0.8 + r() * 0.2);
-          // 花頭：外面再散開一團（越外越稀、越小）
-          if (accent) for (let m = 0; m < 3; m++) {
-            const ang = r() * Math.PI * 2, rr = dot * (1.2 + 4.2 * r() * r());
-            put(X + Math.cos(ang) * rr, Y + Math.sin(ang) * rr, dot * (0.4 + r() * 0.7), r() < 0.32 ? yellow : white, 0.55 + r() * 0.45);
-          } else if (r() < 0.08) { // 莖旁邊偶爾跳出去一兩點
-            const ang = r() * Math.PI * 2, rr = dot * (2 + 2.5 * r());
-            put(X + Math.cos(ang) * rr, Y + Math.sin(ang) * rr, dot * (0.4 + r() * 0.5), white, 0.6 + r() * 0.4);
-          }
-        }
+  // 沿一條折線（像素座標）放一列點；colorAt(X, Y) 決定黃或白
+  const row = (pts, colorAt, ends = true) => {
+    let acc = 0, k = 0, step = dot * (1.3 + r() * 0.3);
+    for (let n = 1; n < pts.length; n++) {
+      const [x0, y0] = pts[n - 1], [x1, y1] = pts[n], len = Math.hypot(x1 - x0, y1 - y0);
+      if (!len) continue;
+      const nx = -(y1 - y0) / len, ny = (x1 - x0) / len;
+      acc += len;
+      while (acc > step) {
+        acc -= step;
+        const t = 1 - acc / len, X = x0 + (x1 - x0) * t, Y = y0 + (y1 - y0) * t, j = (r() - 0.5) * 2 * dot * 0.35;
+        const d = dot * (0.8 + r() * 0.35), col = colorAt(X, Y);
+        put(X + nx * j, Y + ny * j, d, col, 0.85 + r() * 0.15);
+        if (++k % 3 === 0 && r() < 0.8) { const s2 = r() < 0.5 ? -1 : 1; put(X + nx * (j + s2 * dot * 1.25), Y + ny * (j + s2 * dot * 1.25), d * 0.85, col, 0.75 + r() * 0.2); } // 約每 3 顆疊一顆
+        step = dot * (1.3 + r() * 0.3);
       }
+    }
+    // 線的尾巴偶爾收一個「+」
+    if (ends && pts.length > 1 && r() < 0.35) { const [X, Y] = pts[pts.length - 1]; put(X, Y, dot * 2.2, colorAt(X, Y), 0.95, true); }
+  };
+  // 花頭：accent 的子路徑依位置分群，每一群一朵（花心＝群的中心）
+  const heads = [];
+  def.parts.forEach((p) => {
+    if (p.accent !== true) return; // 'tint'：只上一點黃，不放射
+    for (const sp of flattenPath(p.d, 1)) {
+      if (!sp.pts.length) continue;
+      let cx = 0, cy = 0;
+      sp.pts.forEach(([x, y]) => { cx += x; cy += y; });
+      cx /= sp.pts.length; cy /= sp.pts.length;
+      const rad = Math.max(...sp.pts.map(([x, y]) => Math.hypot(x - cx, y - cy)));
+      let h = heads.find((q) => Math.hypot(q.cx - cx, q.cy - cy) < q.R + rad + 4);
+      if (!h) heads.push(h = { cx, cy, R: rad, list: [] });
+      h.list.push([cx, cy, rad]);
+      const all = h.list, n = all.length;
+      h.cx = all.reduce((a, q) => a + q[0], 0) / n; h.cy = all.reduce((a, q) => a + q[1], 0) / n;
+      h.R = Math.max(...all.map(([x, y, rr]) => Math.hypot(x - h.cx, y - h.cy) + rr));
+    }
+  });
+  const hp = heads.map((h) => { const [X, Y] = toXY(h.cx, h.cy), [X2, Y2] = toXY(h.cx + h.R, h.cy); return { X, Y, R: Math.hypot(X2 - X, Y2 - Y) }; });
+  const colorOf = (X, Y) => { for (const h of hp) if (Math.hypot(X - h.X, Y - h.Y) < h.R * 0.4) return yellow; return white; };
+  def.parts.forEach((p) => {
+    for (const sp of flattenPath(p.d, 1)) row(sp.pts.map(([x, y]) => toXY(x, y)), p.accent === 'tint' ? () => (r() < 0.35 ? yellow : white) : p.accent ? colorOf : () => white, !p.accent);
+  });
+  // 從花心放射的點線（花瓣）
+  hp.forEach((h) => {
+    const k = Math.round(Math.max(8, Math.min(16, h.R / (dot * 2.2)))), a0 = r() * Math.PI * 2;
+    for (let i = 0; i < k; i++) {
+      const a = a0 + (i / k) * Math.PI * 2 + (r() - 0.5) * 0.2, L = h.R * (0.55 + r() * 0.4), bend = (r() - 0.5) * 0.5;
+      const pts = Array.from({ length: 7 }, (_, j) => { const t = (j / 6) * L, aa = a + bend * (j / 6); return [h.X + Math.cos(aa) * (t + dot), h.Y + Math.sin(aa) * (t + dot)]; });
+      row(pts, colorOf, false);
     }
   });
 }
+// 光暈：外層 blur 3 倍點寬、淡；內層 1 倍點寬；最後點本身
+function glowBlit(ctx, src, sx, sy, sw, sh, dx, dy, dot) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(255,255,235,.9)'; ctx.shadowBlur = dot * 3; ctx.globalAlpha *= 0.3;
+  ctx.drawImage(src, sx, sy, sw, sh, dx, dy, sw, sh);
+  ctx.restore();
+  ctx.save();
+  ctx.shadowColor = 'rgba(255,255,255,.75)'; ctx.shadowBlur = dot;
+  ctx.drawImage(src, sx, sy, sw, sh, dx, dy, sw, sh);
+  ctx.restore();
+}
 export function drawStipple(ctx, W, H, o) {
   const S = Math.min(W, H), r = rng(o.seed || 1);
-  const dot = S * (o.dot || 0.006);
+  const dot = S * (o.dot || 0.008);
   const L = document.createElement('canvas');
   L.width = W; L.height = H;
   const lx = L.getContext('2d');
-  const yellow = o.accent || '#e8f046';
+  const yellow = o.accent || '#E4EC5A';
   for (const it of o.motifs || []) {
     const [vw, vh] = it.def.vb || [100, 100], k = (it.size * S) / Math.max(vw, vh);
     const ox = it.x * W, oy = it.y * H, c = Math.cos(it.rot || 0), s = Math.sin(it.rot || 0), fl = it.flip ? -1 : 1;
     const toXY = (x, y) => { const lx2 = (x - vw / 2) * k * fl, ly = (y - vh / 2) * k; return [ox + lx2 * c - ly * s, oy + lx2 * s + ly * c]; };
     stippleDots(lx, it.def, toXY, dot, r, '#ffffff', yellow);
   }
-  ctx.save();
-  // 光暈：白中帶一點暖，像參考圖點描在照片上微微發亮
-  ctx.shadowColor = 'rgba(255,255,235,.95)';
-  ctx.shadowBlur = dot * 7;
-  ctx.globalAlpha = 0.5;
-  ctx.drawImage(L, 0, 0);
-  ctx.shadowColor = 'rgba(255,255,255,.8)';
-  ctx.shadowBlur = dot * 1.4;
-  ctx.globalAlpha = 1;
-  ctx.drawImage(L, 0, 0);
-  ctx.restore();
+  glowBlit(ctx, L, 0, 0, W, H, 0, 0, dot);
 }
 
 // =====================================================================
@@ -465,17 +488,11 @@ export function drawStippleDef(ctx, def, color, strokeScale = 1, seed = 1) {
   const { g, m, x0, y0, k } = P;
   g.setTransform(1, 0, 0, 1, 0, 0);
   const toXY = (x, y) => [m.a * x + m.c * y + m.e - x0, m.b * x + m.d * y + m.f - y0];
-  stippleDots(g, def, toXY, Math.max(1, 0.85 * k), rng(seed * 3 + 1), color, mixHex('#e8f046', color, 0.15));
-  const dot = 0.85 * k;
+  const dot = Math.max(1.2, 1.15 * k);
+  stippleDots(g, def, toXY, dot, rng(seed * 3 + 1), color, mixHex('#E4EC5A', color, 0.15));
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.shadowColor = 'rgba(255,255,235,.95)'; ctx.shadowBlur = dot * 7; ctx.globalAlpha *= 0.5;
-  ctx.drawImage(P.c, 0, 0, P.W, P.H, x0, y0, P.W, P.H);
-  ctx.restore();
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.shadowColor = 'rgba(255,255,255,.8)'; ctx.shadowBlur = dot * 1.4;
-  ctx.drawImage(P.c, 0, 0, P.W, P.H, x0, y0, P.W, P.H);
+  glowBlit(ctx, P.c, 0, 0, P.W, P.H, x0, y0, dot);
   ctx.restore();
 }
 

@@ -36,7 +36,7 @@ export const PACKS = {
   // 第六版：A 色鉛筆小物（參考圖 14 的彩鉛顆粒；保持原本配色，不換色）
   pencil: {
     name: '色鉛筆小物', glow: 0, noGlow: true, lw: 0.0034,
-    sizes: { small: [0.075, 0.095], medium: [0.105, 0.135], large: [0.16, 0.2] },
+    sizes: { small: [0.09, 0.11], medium: [0.115, 0.14], large: [0.15, 0.18] }, contrast: true,
     small: { pc_star8: 2, pc_button: 1, pc_cherry: 1.2, pc_flower: 1.5, pc_moon: 0.6, pc_heart: 1, pc_lemon: 0.8, pc_strawberry: 1, pc_apple: 0.8, pc_cloud: 0.8, pc_letter: 0.6, pc_orange: 0.8, pc_cookie: 0.8 },
     medium: { pc_cherry: 1, pc_bow: 1, pc_flower: 1, pc_cutlery: 0.8, pc_teacup: 1, pc_bread: 0.8, pc_mitten: 0.8, pc_star8: 1, pc_moon: 0.8,
       pc_apple: 1, pc_pear: 1, pc_lemon: 1, pc_mushroom: 1, pc_sock: 0.8, pc_heart: 0.8, pc_cloud: 1, pc_jar: 0.8, pc_candle: 0.8, pc_tulip: 1, pc_strawberry: 1, pc_letter: 0.8,
@@ -47,18 +47,18 @@ export const PACKS = {
   // 第六版：B 植物版畫（參考圖 13 的印壓顆粒、挖空）
   print: {
     name: '植物版畫', glow: 0, noGlow: true, lw: 0.0034,
-    sizes: { small: [0.1, 0.12], medium: [0.13, 0.17], large: [0.2, 0.25] },
+    sizes: { small: [0.1, 0.12], medium: [0.13, 0.16], large: [0.16, 0.2] },
     colors: ['#9dc044', '#8fb0c9', '#cb8875', '#a99bc5'], recolor: 0.25,
     small: { pr_clover: 1.5, pr_daisy: 1, pr_oak: 1, pr_ginkgo: 1, pr_maple: 1, pr_mushroom: 0.8, pr_acorn: 0.8, pr_eucalyptus: 0.8, pr_leaf: 0.8, pr_grass: 0.8, pr_pinecone: 0.8, pr_rosemary: 0.8 },
     medium: { pr_wheat: 1, pr_daisy: 1, pr_clover: 1, pr_olive: 1, pr_dandelion: 1, pr_oak: 0.8,
       pr_tulip: 1, pr_lavender: 1, pr_ginkgo: 0.8, pr_maple: 0.8, pr_cosmos: 1, pr_thistle: 1, pr_eucalyptus: 1, pr_berry: 1, pr_mushroom: 0.8, pr_poppy: 1, pr_allium: 1, pr_cattail: 1, pr_grass: 0.8,
       pr_palm: 1, pr_pinecone: 1, pr_iris: 1, pr_hydrangea: 1, pr_rosemary: 1 },
-    large: { pr_fern: 1, pr_pine: 1, pr_wheat: 1, pr_olive: 1, pr_monstera: 1, pr_sunflower: 1, pr_leaf: 1, pr_tulip: 0.8, pr_cattail: 0.8, pr_berry: 0.8, pr_palm: 1, pr_hydrangea: 0.8, pr_iris: 0.8 },
+    large: { pr_fern: 1, pr_pine: 1, pr_wheat: 1, pr_olive: 1, pr_monstera: 0.5, pr_sunflower: 1, pr_leaf: 1, pr_tulip: 0.8, pr_cattail: 0.8, pr_berry: 0.8, pr_palm: 1, pr_hydrangea: 0.8, pr_iris: 0.8 },
   },
   // 奶油貼紙（第八版）：象牙紙底＋玫瑰色細線的色鉛筆貼紙；'M' 換成色票的低飽和色
   cream: {
     name: '奶油貼紙', glow: 0, noGlow: true, lw: 0.0034,
-    sizes: { small: [0.07, 0.09], medium: [0.1, 0.13], large: [0.15, 0.19] },
+    sizes: { small: [0.085, 0.105], medium: [0.105, 0.13], large: [0.15, 0.19] }, bleed: 0.15,
     colors: ['#D69C98', '#CB8875', '#A99BC5', '#9CB9D0', '#A6B58A', '#E3C77E'], recolor: 0.35,
     small: { cr_dotheart: 1.2, cr_sparkle: 1.2, cr_cross: 1, cr_flower4: 1.2, cr_candy: 0.8, cr_twinstar: 1, cr_button: 1, cr_drop: 1, cr_star5: 1, cr_clover: 0.8, cr_cutheart: 0.8 },
     medium: {
@@ -70,7 +70,7 @@ export const PACKS = {
   // 花花世界（第八版）：版畫色塊，配色換成色票
   flora: {
     name: '花花世界', glow: 0, noGlow: true, lw: 0.0034, largeExtra: 1, bleed: 0.3,
-    sizes: { small: [0.08, 0.1], medium: [0.11, 0.15], large: [0.18, 0.23] },
+    sizes: { small: [0.09, 0.11], medium: [0.11, 0.15], large: [0.18, 0.23] }, contrast: true,
     colors: ['#CB8875', '#D69C98', '#9CB9D0', '#A99BC5', '#E9D79A'], recolor: 0.25,
     keepColor: ['fl_ginkgo', 'fl_monstera', 'fl_eucalyptus', 'fl_grass', 'fl_sprig', 'fl_fern'],
     small: { fl_star: 1.2, fl_blue: 1.2, kt_blossom2: 1, fl_round: 1, fl_anemone: 1, fl_chamomile: 0.8, fl_hydrangea: 0.8, fl_poppy: 0.8, fl_cornflower: 0.8, fl_clematis: 0.8 },
@@ -83,8 +83,8 @@ export const PACKS = {
   },
   // 夢幻粉彩（第八版）：淡粉彩的色鉛筆細線
   pastel: {
-    name: '夢幻粉彩', glow: 0, noGlow: true, lw: 0.0032,
-    sizes: { small: [0.07, 0.09], medium: [0.1, 0.13], large: [0.17, 0.22] },
+    name: '夢幻粉彩', glow: 0, noGlow: true, lw: 0.0048, contrast: true,
+    sizes: { small: [0.09, 0.11], medium: [0.11, 0.14], large: [0.17, 0.2] },
     colors: ['#F4EEDF', '#E7B7C0', '#B9CFE0', '#A99BC5', '#EADFA8', '#BFD3B4'], recolor: 0.4,
     small: { pl_twinkle: 1.6, pl_star: 1, pl_daisy: 0.8, pl_dotarc: 0.8, pl_crosses: 1.2, pl_bubbles: 1, pl_heart: 1, pl_moon: 0.8, pl_twostar: 0.8, pl_clover: 0.8 },
     medium: {
@@ -111,13 +111,13 @@ export const PACKS = {
   // 蠟筆天空（第八版）：月亮、雲、星星、氣球、飛行的東西，排在照片上方
   crayon: {
     name: '蠟筆天空', glow: 0, noGlow: true, // 蠟筆筆刷不畫光暈，所以不顯示光暈滑桿
-    sizes: { small: [0.08, 0.1], medium: [0.11, 0.145], large: [0.17, 0.22] },
+    sizes: { small: [0.09, 0.11], medium: [0.11, 0.145], large: [0.17, 0.22] },
     colors: ['#fff3df', '#ffe38a', '#ffb98a', '#ff9fc1', '#8fe0e0', '#c9b8f0'], recolor: 0.3,
-    small: { cr2_stars: 1.6, cr2_birds: 1.2, cr3_sparkles: 1.4, cr3_constellation: 1, cr3_snowflake: 0.8, cr3_moon: 0.8, cr3_bigstar: 0.8, cr4_burst: 1, cr4_rain: 0.8, cr4_bubbles: 0.8 },
+    small: { cr2_stars: 1.6, cr2_birds: 1.2, cr3_sparkles: 1.4, cr3_constellation: 1, cr3_snowflake: 0.8, cr3_moon: 0.8, cr3_bigstar: 0.8, cr4_burst: 1, cr4_rain: 0.5, cr4_bubbles: 0.5 },
     medium: {
       cr2_firework: 1, cr2_teru: 0.8, cr2_planet: 1, cr2_shoot: 1.2, cr2_cloud: 1.2, cr3_moon: 1, cr3_sun: 1, cr3_kite: 1, cr3_plane: 1,
       cr3_rocket: 1, cr3_raincloud: 1, cr3_bigstar: 1, cr3_pinwheel: 0.8, cr3_umbrella: 0.8, cr3_ufo: 0.8,
-      cr4_hotair: 1, cr4_burst: 1, cr4_seeds: 1, cr4_bubbles: 1, cr4_rain: 1,
+      cr4_hotair: 1, cr4_burst: 1, cr4_seeds: 1, cr4_bubbles: 0.5, cr4_rain: 0.5,
     },
     large: { cr2_mooncat: 1.2, cr2_cloudbunny: 1.2, cr2_balloon: 1.2, cr2_castle: 0.8, cr3_rainbow: 1, cr3_rocket: 0.6, cr3_raincloud: 0.6, cr4_hotair: 1 },
     max: { cr2_mooncat: 1, cr2_cloudbunny: 1, cr2_balloon: 1, cr2_castle: 1, cr3_rainbow: 1, cr3_ufo: 1, cr3_rocket: 1, cr3_sun: 1 },
@@ -142,7 +142,7 @@ export const PACKS = {
   // 法式手繪（第九版）：細墨線＋朱紅／粉藍套色（style: 'ink'，參考圖 27 的畫法、29 的剪紙底）；'M' 是主色版
   // 審查後：不放地標，改成生活小物；大小差距不到 2 倍（參考圖 28）
   french: {
-    name: '法式手繪', glow: 0, noGlow: true, lw: 0.011, largeExtra: 0,
+    name: '法式手繪', glow: 0, noGlow: true, lw: 0.011, largeExtra: 0, bleed: 0.15,
     sizes: { small: [0.1, 0.12], medium: [0.12, 0.14], large: [0.15, 0.17] },
     colors: ['#E8553A', '#86B4E3'], recolor: 0.35,
     small: { fi_croissant: 1, fi_macaron: 1, fi_beret: 1, fi_stamp: 1, fi_pigeon: 1, fi_coffee: 0.8, fi_paris: 0.8, fi_cafe: 0.8, fi_letter: 0.8, fi_perfume: 0.8, fi_key: 1 },
@@ -157,6 +157,7 @@ export const PACKS = {
   // 日式手繪（第八版）：木版畫色塊（招財貓、鯉魚、飯糰臉不放）
   japan: {
     name: '日式手繪', glow: 0, noGlow: true, lw: 0.0034,
+    sizes: { small: [0.09, 0.11], medium: [0.115, 0.145], large: [0.16, 0.2] },
     small: { jp_sakura: 1.6, jp_ume: 1.2, jp_maple: 1.2, jp_wave: 0.8, jp_bamboo: 0.8, jp_kiku: 0.8, jp_suzu: 0.8, jp_chopsticks: 0.6, jp_ginkgo: 1 },
     medium: {
       jp_cloud: 1, jp_fan: 1, jp_dango: 1, jp_lantern: 1, jp_wagasa: 1, jp_yunomi: 1, jp_matcha: 1, jp_furin: 1, jp_crane: 1,
@@ -168,7 +169,7 @@ export const PACKS = {
   },
   // Y2K（第八版）：褪色的孔版印刷感
   y2k: {
-    name: 'Y2K', glow: 0, noGlow: true, lw: 0.0034,
+    name: 'Y2K', glow: 0, noGlow: true, bleed: 0.15, lw: 0.0034,
     small: { y2k_glitter: 1.4, y2k_bolt: 1, y2k_cherry: 1, y2k_daisy: 1, y2k_cursor: 0.8, y2k_heartlock: 0.8, y2k_lipgloss: 0.8, y2k_orbit: 0.8, y2k_flowerpower: 0.8 },
     medium: {
       y2k_flip: 1, y2k_cd: 1, y2k_planet: 1, y2k_butterfly: 1, y2k_chromestar: 1, y2k_chromeheart: 1, y2k_checkheart: 1, y2k_mp3: 1,
@@ -219,24 +220,34 @@ for (const id of Object.keys({ ...PACKS.neon.small, ...PACKS.neon.medium, ...PAC
 export const DOODLE_SECTIONS = [['draw', '手繪'], ['print', '印刷'], ['mixed', '實驗媒材'], ['sticker', '貼紙'], ['line', '線描']];
 export const DOODLE_PRESETS = [
   { id: 'none', name: '無' },
-  { id: 'pencil', name: '色鉛筆小物', pack: 'pencil', layout: 'edge', count: 14, section: 'draw' },
-  { id: 'crayon', name: '蠟筆天空', pack: 'crayon', layout: 'top', count: 10, section: 'draw' },
-  { id: 'crayon2', name: '蠟筆花園', pack: 'crayon2', layout: 'edge', count: 14, section: 'draw' },
-  { id: 'print', name: '植物版畫', pack: 'print', layout: 'corner', count: 8, section: 'print' },
-  { id: 'printgrid', name: '版畫方格', overlay: 'printgrid', count: 4, section: 'print' },
-  { id: 'flora', name: '花花世界', pack: 'flora', layout: 'corner', count: 12, section: 'print' },
-  { id: 'japan', name: '日式手繪', pack: 'japan', layout: 'band', count: 14, section: 'print' },
-  { id: 'stitch', name: '十字繡邊', overlay: 'stitch', count: 6, section: 'mixed' },
-  { id: 'stipple', name: '點描植物', overlay: 'stipple', count: 4, section: 'mixed' },
-  { id: 'cream', name: '奶油貼紙', pack: 'cream', layout: 'band', count: 14, section: 'sticker' },
-  { id: 'y2k', name: 'Y2K', pack: 'y2k', layout: 'edge', count: 14, section: 'sticker' },
-  { id: 'french', name: '法式手繪', pack: 'french', layout: 'edge', count: 12, section: 'line' },
-  { id: 'pastel', name: '夢幻粉彩', pack: 'pastel', layout: 'sides', count: 16, section: 'line' },
-  { id: 'neon', name: '螢光塗鴉', pack: 'neon', layout: 'band', count: 16, section: 'line' },
-  { id: 'kao', name: '顏文字', pack: 'kao', layout: 'edge', count: 12, section: 'line' },
-  { id: 'neonkao', name: '霓虹顏文字', pack: 'neonkao', layout: 'edge', count: 14, section: 'line' },
+  { id: 'pencil', name: '色鉛筆小物', pack: 'pencil', layout: 'edge', count: 12, maxCount: 18, section: 'draw' },
+  { id: 'crayon', name: '蠟筆天空', pack: 'crayon', layout: 'top', count: 10, maxCount: 16, section: 'draw' },
+  { id: 'crayon2', name: '蠟筆花園', pack: 'crayon2', layout: 'edge', count: 12, maxCount: 16, section: 'draw' },
+  { id: 'print', name: '植物版畫', pack: 'print', layout: 'corner', count: 8, maxCount: 14, section: 'print' },
+  { id: 'printgrid', name: '版畫方格', overlay: 'printgrid', count: 6, maxCount: 9, section: 'print' },
+  { id: 'flora', name: '花花世界', pack: 'flora', layout: 'corner', count: 12, maxCount: 18, section: 'print' },
+  { id: 'japan', name: '日式手繪', pack: 'japan', layout: 'band', count: 14, maxCount: 20, section: 'print' },
+  { id: 'stitch', name: '十字繡邊', overlay: 'stitch', count: 8, maxCount: 14, section: 'mixed' },
+  { id: 'stipple', name: '點描植物', overlay: 'stipple', count: 3, maxCount: 5, section: 'mixed' },
+  { id: 'cream', name: '奶油貼紙', pack: 'cream', layout: 'band', count: 14, maxCount: 20, section: 'sticker' },
+  { id: 'y2k', name: 'Y2K', pack: 'y2k', layout: 'edge', count: 14, maxCount: 20, section: 'sticker' },
+  { id: 'french', name: '法式手繪', pack: 'french', layout: 'edge', count: 12, maxCount: 18, section: 'line' },
+  { id: 'pastel', name: '夢幻粉彩', pack: 'pastel', layout: 'sides', count: 16, maxCount: 22, section: 'line' },
+  { id: 'neon', name: '螢光塗鴉', pack: 'neon', layout: 'band', count: 12, maxCount: 16, section: 'line' },
+  { id: 'kao', name: '顏文字', pack: 'kao', layout: 'edge', count: 12, maxCount: 18, section: 'line' },
+  { id: 'neonkao', name: '霓虹顏文字', pack: 'neonkao', layout: 'edge', count: 14, maxCount: 20, section: 'line' },
 ];
-export const OVERLAY_COUNT = { stitch: [2, 40], stipple: [1, 14], printgrid: [2, 16] }; // 版畫方格：最多兩排，不蓋住主角
+// 第十三版：少／中／多＝預設 × 0.6 ／預設 ／ 預設 × 1.5（再用 maxCount 夾住）；整體畫面款式的範圍也縮小
+export const OVERLAY_COUNT = { stitch: [3, 20], stipple: [1, 6], printgrid: [2, 9] };
+// 給 app.js 的 amountOf：少中多的數字（overlay 款式指定固定的 1／3／5 等）
+export const AMOUNTS = { stitch: [4, 8, 14], stipple: [1, 3, 5], printgrid: [3, 6, 9] };
+export function amountsFor(preset) {
+  const p = DOODLE_PRESETS.find((x) => x.id === preset);
+  if (!p) return [8, 16, 24];
+  if (AMOUNTS[p.id]) return AMOUNTS[p.id];
+  const mx = p.maxCount || Math.round(p.count * 1.5);
+  return [Math.max(COUNT_MIN, Math.round(p.count * 0.6)), p.count, Math.min(mx, Math.round(p.count * 1.5))];
+} // 版畫方格：最多兩排，不蓋住主角
 export const COUNT_MIN = 4, COUNT_MAX = 30;
 
 const byId = new Map(STICKERS.map((d) => [d.id, d]));
@@ -263,10 +274,20 @@ function colorFor(r, def, pack) {
   return r() < (pack.recolor ?? 0.4) ? pack.colors[Math.floor(r() * pack.colors.length)] : def.color;
 }
 
+// 第十三版：跟背景亮度差夠大的顏色裡隨機一個（差距至少是最大差距的 60%，至少留 3 個候選，顏色才不會都一樣）
+const lumOf = (hex) => { const v = parseInt(hex.slice(1), 16); return (0.2126 * ((v >> 16) & 255) + 0.7152 * ((v >> 8) & 255) + 0.0722 * (v & 255)) / 255; };
+function contrastColor(colors, bg, r) {
+  const ranked = colors.map((c) => [c, Math.abs(lumOf(c) - bg)]).sort((a, b) => b[1] - a[1]);
+  const ok = ranked.filter((q, i) => i < 3 || q[1] >= ranked[0][1] * 0.6);
+  return ok[Math.floor(r() * ok.length)][0];
+}
+
 // aspect = 照片寬 / 高；avoidBox = 日期戳記實際範圍（照片座標 0~1：{x0,x1,y0,y1}）或 null
 // 分兩步：①先當作沒有日期排好（所以開關日期時，大部分塗鴉位置不變）；
 //         ②再把壓到日期的塗鴉移到別處。
-export function generateDoodles(o, aspect, avoidBox = null) {
+// lumAt（第十三版，可省略）：(x, y) → 照片在那一點附近的亮度 0~1（x, y 是 0~1 的照片座標）。
+//   有給的話，contrast: true 的款式會從 colors 挑跟背景亮度差最大的顏色（背景雜亂時看得見）。
+export function generateDoodles(o, aspect, avoidBox = null, lumAt = null) {
   if (!o || o.preset === 'none' || DOODLE_PRESETS.find((p) => p.id === o.preset)?.overlay) return [];
   const pack = PACKS[o.pack] || PACKS.cream;
   const fn = LAYOUT_FN[o.layout] || LAYOUT_FN.edge;
@@ -287,30 +308,32 @@ export function generateDoodles(o, aspect, avoidBox = null) {
   // tol：允許和別的塗鴉稍微重疊的比例（只在重新安置時用）
   const bleed = pack.bleed ?? 0.45;
   let wantHalf = null; // 「上下」排列：前四個上下輪流放，數量少時天空也一定有圖案
-  const tryPlace = (size, region, rand = r, tol = 0, tries = 160) => {
-    const rad = (size / 2) * 0.82 * sp;
+  // 第十三版：位置用「每一格自己的亂數」——間距滑桿改變時，同一組圖案、同樣的候選位置，只是最小距離不同（不會整個重排）
+  let slotRand = r;
+  const tryPlace = (size, region, rand = slotRand, tol = 0, tries = 160) => {
+    const rad = (size / 2) * 0.82, rad1 = rad; // 間距不影響排的位置（之後再鬆開／收緊）
     const mx = Math.min(0.45, (size * bleed) / sx), my = Math.min(0.45, (size * bleed) / sy);
-    let best = null, bestGap = -Infinity, found = 0;
-    for (let k = 0; k < tries && found < 12; k++) {
+    let best = null, bestGap = -Infinity;
+    for (let k = 0; k < Math.min(tries, 90); k++) {
       const x = region ? region.x0 + rand() * (region.x1 - region.x0) : mx + rand() * (1 - 2 * mx);
       const y = region ? region.y0 + rand() * (region.y1 - region.y0) : my + rand() * (1 - 2 * my);
       if (!region && rand() > fn(x, y, sx, sy)) continue;
       if (wantHalf && (wantHalf === 'top' ? y > 0.5 : y < 0.5)) continue;
       const X = x * sx, Y = y * sy;
       if (hitsAvoid(X, Y, size * 0.7)) continue;
-      let gap = Infinity;
-      for (const q of placed) gap = Math.min(gap, Math.hypot(q.X - X, q.Y - Y) - q.rad - rad);
+      let gap = Infinity, gap1 = Infinity;
+      for (const q of placed) { const d = Math.hypot(q.X - X, q.Y - Y); gap = Math.min(gap, d - q.rad - rad); gap1 = Math.min(gap1, d - q.rad1 - rad1); }
       if (gap < -tol * rad) continue;
-      found++;
-      if (gap > bestGap) { bestGap = gap; best = { x, y, X, Y }; }
+      // 排名用「間距 1」的距離：間距改變時挑到的位置大多一樣
+      if (gap1 > bestGap) { bestGap = gap1; best = { x, y, X, Y }; }
     }
     if (!best) return null;
-    const spot = { X: best.X, Y: best.Y, rad, arad: size * 0.7 };
+    const spot = { X: best.X, Y: best.Y, rad, rad1, arad: size * 0.7 };
     placed.push(spot);
     return { x: best.x, y: best.y, spot };
   };
   // 探頭貓：只放左右兩側（0.02–0.32 或 0.68–0.98），一側放不下就試另一側
-  const placeBottom = (size, vh, vw, rand = r, tol = 0) => {
+  const placeBottom = (size, vh, vw, rand = slotRand, tol = 0) => {
     const yb = 1 - (size * (vh / vw)) / 2 / sy, half = size / 2 / sx;
     for (const left of rand() < 0.5 ? [true, false] : [false, true]) {
       const x0 = left ? 0.02 + half : 0.68 + half, x1 = left ? 0.32 - half : 0.98 - half;
@@ -324,10 +347,11 @@ export function generateDoodles(o, aspect, avoidBox = null) {
   const nLarge = Math.min(count, Math.max(1, Math.min(4, Math.round(count * 0.12))) + (pack.largeExtra || 0));
   const nMedium = Math.round((count - nLarge) * 0.5);
   const plan = [...Array(nLarge).fill('large'), ...Array(nMedium).fill('medium'), ...Array(count - nLarge - nMedium).fill('small')];
-  for (const kind of plan) {
+  plan.forEach((kind, si) => {
     // 放不下就換一個圖案再試（最多 3 次），不讓整格空掉
     const tried = new Set();
     for (let attempt = 0; attempt < 3; attempt++) {
+      slotRand = rng((o.seed || 1) * 7907 + 101 + si * 131 + attempt * 17);
       const skip = (cid) => tried.has(cid) || (pack.max?.[cid] && (used.get(cid) || 0) >= pack.max[cid]) ||
         (o.layout === 'top' && pack.anchors?.[cid] === 'bottom');
       const id = pick(r, pack[kind], used, skip, !!pack.kao);
@@ -346,8 +370,10 @@ export function generateDoodles(o, aspect, avoidBox = null) {
         break;
       }
       const def = byId.get(id);
-      const size = (lo + r() * (hi - lo)) * scale;
       const [vw, vh] = stickerBox(def);
+      let size = (lo + r() * (hi - lo)) * scale;
+      // 第十三版：「等面積」換算（很扁或很高的圖放大一點，方的縮小一點），大小看起來比較一致
+      if (pack.areaSize) { const ar = Math.max(vw, vh) / Math.min(vw, vh); size *= ar > 1.6 ? 1.2 : ar < 1.25 ? 0.9 : 1; }
       const anchor = pack.anchors?.[id];
       wantHalf = o.layout === 'band' && !anchor && slots.length < 4 ? (slots.length % 2 ? 'bottom' : 'top') : null;
       let pos = anchor === 'bottom' ? placeBottom(size, vh, vw) : tryPlace(size);
@@ -356,12 +382,37 @@ export function generateDoodles(o, aspect, avoidBox = null) {
       if (!pos) { tried.add(id); continue; }
       used.set(id, (used.get(id) || 0) + 1);
       const loose = def.cat === 'flora' || vh / vw < 0.7;
+      const rotMax = pack.maxRot ?? (loose ? 0.55 : 0.275);
+      let color = colorFor(r, def, pack);
+      if (pack.contrast && pack.colors && lumAt && isRecolorable(def) && !pack.keepColor?.includes(id)) color = contrastColor(pack.colors, lumAt(pos.x, pos.y), r);
       slots.push({ spot: pos.spot, size, anchor, vh, vw,
         item: {
-          kind: 'svg', id, color: colorFor(r, def, pack), x: pos.x, y: pos.y, size, seed: 1 + Math.floor(r() * 99999),
-          rot: anchor ? 0 : (r() - 0.5) * (loose ? 1.1 : 0.55), flip: !def.noFlip && r() < 0.35, lw: pack.lw, glow, // 有字的貼圖（noFlip）不翻
+          kind: 'svg', id, color, x: pos.x, y: pos.y, size, seed: 1 + Math.floor(r() * 99999),
+          rot: anchor ? 0 : (r() - 0.5) * 2 * rotMax, flip: !def.noFlip && r() < 0.35, lw: pack.lw, glow, // 有字的貼圖（noFlip）不翻
         } });
       break;
+    }
+  });
+
+  // ①b 第十三版：間距——圖案先照「間距 1」排好（同一組、同樣的相對位置），再整體鬆開或收緊：
+  //   每一對鄰居的目標距離＝(半徑和) × 間距；太近就推開、（間距 < 1 時）太遠就往最近的鄰居靠一點。位置不會跑進中間主角那一塊。
+  if (sp !== 1 && slots.length > 1) {
+    const S2 = slots.filter((sl) => !sl.anchor);
+    for (let it = 0; it < 40; it++) {
+      for (const a of S2) {
+        let fx = 0, fy = 0, near = null, nd = Infinity;
+        for (const b of slots) {
+          if (a === b) continue;
+          const dx = a.spot.X - b.spot.X, dy = a.spot.Y - b.spot.Y, d = Math.hypot(dx, dy) || 1e-3, T = (a.spot.rad1 + b.spot.rad1) * sp * 1.15;
+          if (d < T) { fx += (dx / d) * (T - d) * 0.5; fy += (dy / d) * (T - d) * 0.5; }
+          if (d - T < nd) { nd = d - T; near = [dx / d, dy / d, d, T]; }
+        }
+        if (sp < 1 && near && near[2] > near[3]) { fx -= near[0] * (near[2] - near[3]) * 0.08; fy -= near[1] * (near[2] - near[3]) * 0.08; }
+        const mx = Math.min(0.45, (a.size * bleed) / sx), my = Math.min(0.45, (a.size * bleed) / sy);
+        const nx = Math.min(1 - mx, Math.max(mx, (a.spot.X + fx) / sx)), ny = Math.min(1 - my, Math.max(my, (a.spot.Y + fy) / sy));
+        if (fn(nx, ny, sx, sy) < 0.25) continue; // 不推進主角那一塊
+        a.spot.X = nx * sx; a.spot.Y = ny * sy; a.item.x = nx; a.item.y = ny;
+      }
     }
   }
 

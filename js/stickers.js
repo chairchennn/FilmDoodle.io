@@ -5,6 +5,7 @@
 import { ART_FR_JP, FRENCH_INK } from './art/fr_jp.js';
 import { drawInkDef } from './inkbrush.js';
 import { drawNeonPenDef } from './neonpen.js';
+import { ART_CATS13, drawCatCrayonDef } from './art/cats13.js';
 import { ART_NEONKAO } from './art/neonkao.js';
 import { ART_Y2K_EMOJI } from './art/y2k_emoji.js';
 import { ART_CRAYON } from './art/crayon.js';
@@ -980,7 +981,7 @@ restyle(ART_Y2K_EMOJI.filter((d) => d.cat === 'y2k'), 'print', {
   // 反光線（白色的線）和白色小亮點拿掉；其餘不透明，像一次印上去
   d.parts = d.parts.filter((p) => !(p.s === IV)).map((p) => ({ ...p, a: p.a != null && p.a < 1 ? 1 : p.a }));
 });
-STICKERS.push(...CUTE, ...ART_FR_JP, ...FRENCH_INK, ...ART_NEONKAO, ...ART_Y2K_EMOJI, ...ART_CRAYON, ...ART_PENCIL, ...ART_PRINT, ...ART_PRINTTILE, ...ART_TOOLS, ...ART_PIXEL, ...ART_DOTSTAR, ...ART_CATS,
+STICKERS.push(...CUTE, ...ART_FR_JP, ...FRENCH_INK, ...ART_NEONKAO, ...ART_Y2K_EMOJI, ...ART_CRAYON, ...ART_PENCIL, ...ART_PRINT, ...ART_PRINTTILE, ...ART_TOOLS, ...ART_PIXEL, ...ART_DOTSTAR, ...ART_CATS, ...ART_CATS13,
   // 十字繡、點描的圖案也可以當單張貼圖用
   ...[...MOTIF_STITCH, ...MOTIF_STITCH2].map((d) => ({ ...d, id: d.id.startsWith('stx_') ? d.id : `stx_${d.id}`, cat: 'stitch', style: 'stitch', color: d.color || '#ffffff' })),
   ...[...MOTIF_STIPPLE, ...MOTIF_STIPPLE2].map((d) => ({ ...d, id: d.id.startsWith('spx_') ? d.id : `spx_${d.id}`, cat: 'stipple', style: 'stipple', color: d.color || '#ffffff' })));
@@ -989,6 +990,8 @@ STICKERS.push(...CUTE, ...ART_FR_JP, ...FRENCH_INK, ...ART_NEONKAO, ...ART_Y2K_E
 export const HIDDEN_CATS = new Set(['kitty', 'emoji', 'tool']); // tool＝文具工具列的圖，不是貼圖
 // 個別不再出現的貼圖（和貓咪小魚、表情臉同一種畫風）
 export const HIDDEN_IDS = new Set(['jp_maneki', 'jp_koi', 'jp_onigiri',
+  // 第十三版：蠟筆貓咪整套重畫（c13_*）；舊的貓留定義、不再出現
+  ...ART_CATS.map((d) => d.id),
   // 審查後：舊的有臉圖案不再出現在螢光分類
   'smiley', 'heartbuddy', 'cloudface', 'heart', 'star5', 'flower', 'sun', 'moon', 'ghost',
   // 第九版：法式手繪改成墨線套色（fi_*）；舊的色鉛筆法式（fr_*）留定義、不再出現
@@ -1097,6 +1100,7 @@ export function drawStickerDef(ctx, def, color, pxPerUnit = 1, glow = 0, strokeS
   if (def.style === 'stitch') { drawStitchDef(ctx, def, color, strokeScale, seed); return; }
   if (def.style === 'stipple') { drawStippleDef(ctx, def, color, strokeScale, seed); return; }
   // 第九版：法式手繪＝墨線＋套色（js/inkbrush.js）
+  if (def.style === 'catcrayon') { drawCatCrayonDef(ctx, def, color, strokeScale, seed); return; }
   if (def.style === 'ink') { drawInkDef(ctx, def, color, strokeScale, seed); return; }
   if (!def._paths) def._paths = def.parts.map((p) => new Path2D(p.d));
   ctx.lineCap = 'round';

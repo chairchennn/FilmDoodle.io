@@ -57,7 +57,7 @@ export function drawOverlay(kind, ctx, W, H, o, date) {
     // 其他圖案一張一張抽（全部用過才重複）：長在底邊的放底邊、掛的放頂邊、小的散在四邊；中間留白、彼此不重疊
     const cell = S / (44 / sc), cols = Math.ceil(W / cell), rows = Math.ceil(H / cell);
     const left = date ? date.x0 > 0.5 : r() < 0.5;
-    const n = Math.max(2, Math.min(40, o.count || 6));
+    const n = Math.max(3, Math.min(20, o.count || 8));
     const occ = new Uint8Array(cols * rows), items = [];
     const band = Math.max(4, Math.round(Math.min(cols, rows) * 0.24));
     const hit = (gx, gy, gw, gh) => dateRect && (gx + gw) * cell > dateRect[0] && gx * cell < dateRect[0] + dateRect[2] && (gy + gh) * cell > dateRect[1] && gy * cell < dateRect[1] + dateRect[3];
@@ -67,7 +67,7 @@ export function drawOverlay(kind, ctx, W, H, o, date) {
       for (let j = Math.max(0, gy - pad); j < Math.min(rows, gy + gh + pad); j++) for (let i = Math.max(0, gx - pad); i < Math.min(cols, gx + gw + pad); i++) if (occ[j * cols + i]) return false;
       return true;
     };
-    const center = (gx, gy, gw, gh) => { const cx = (gx + gw / 2) / cols - 0.5, cy = (gy + gh / 2) / rows - 0.5; return (cx / 0.3) ** 2 + (cy / 0.28) ** 2 < 1; };
+    const center = (gx, gy, gw, gh) => { const cx = (gx + gw / 2) / cols - 0.5, cy = (gy + gh / 2) / rows - 0.5; return (cx / 0.34) ** 2 + (cy / 0.32) ** 2 < 1; };
     const inBand = (gx, gy, gw, gh) => gx <= band || gx + gw >= cols - band || gy <= band || gy + gh >= rows - band;
     const put = (m, gx, gy, flip) => {
       G(m).forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === 'X') occ[(gy + j) * cols + gx + i] = 1; });
@@ -108,36 +108,56 @@ export function drawOverlay(kind, ctx, W, H, o, date) {
     }
     drawCrossStitch(ctx, W, H, { seed: o.seed, cell, items, avoid: dateRect });
   } else if (kind === 'stipple') {
-    // 點描：一大枝植物從照片底邊、靠一側長上來（避開日期那一側），另一角再一小枝；
-    // 數量多時：主株旁邊再長幾枝、頂邊兩角垂下小枝、底邊中間偶爾一小株——中間留白。圖案全部用過才重複。
+    // 點描（第十三版）：主株從底邊、靠外側長上來（橫照片 0.55–0.65 高；直照片 ≤0.5 高、≤0.75 短邊），
+    // 花頭不進中間主角的橢圓；其他：另一個底角一小枝、主株旁一小枝、頂邊垂下來的植物（紫藤、常春藤，不是倒過來的花）。
+    // 小枝是主株的 0.25–0.4 倍。數量 1–6。
     if (dateRect) { const c = new Path2D(); c.rect(0, 0, W, H); c.rect(...dateRect); ctx.clip(c, 'evenodd'); }
-    const left = date ? date.x0 > 0.5 : r() < 0.5, n = Math.max(1, Math.min(9, o.count || 2));
-    const draw = deck(r, ALL_STIPPLE);
+    const n = Math.max(1, Math.min(6, o.count || 3));
+    const left = date ? date.x0 > 0.5 : r() < 0.5;
+    const grow = ALL_STIPPLE.filter((m) => !m.hang), hangs = ALL_STIPPLE.filter((m) => m.hang);
+    const draw = deck(r, grow), drawHang = deck(r, hangs);
+    const portrait = H > W * 1.05;
+    let hMain = (portrait ? Math.min(0.5 * H, 0.75 * S) : H * (0.55 + r() * 0.1)) * sc;
+    const sizeOf = (h) => h / S; // vb 是 100×140：size 是高度
+    const xIn = (fromLeft, w, maxFrac) => { const f = Math.min(maxFrac, (w * 0.42 * sp) / W); return fromLeft ? f : 1 - f; };
+    // 花頭（accent 部分）的中心，換算到照片 0–1 座標，檢查有沒有進中間的橢圓
+    const headsIn = (def, x, y, size, rot = 0, flip = false) => {
+      const k = (size * S) / 140, c = Math.cos(rot), sn = Math.sin(rot), fl = flip ? -1 : 1;
+      return def.parts.filter((p) => p.accent === true).some((p) => {
+        const nums = (p.d.match(/-?\d+\.?\d*/g) || []).map(Number);
+        for (let i = 0; i + 1 < nums.length; i += 2) {
+          const lx2 = (nums[i] - 50) * k * fl, ly = (nums[i + 1] - 70) * k, X = (x * W + lx2 * c - ly * sn) / W, Y = (y * H + lx2 * sn + ly * c) / H;
+          if (((X - 0.5) / 0.3) ** 2 + ((Y - 0.5) / 0.28) ** 2 < 1) return true;
+        }
+        return false;
+      });
+    };
+    const motifs = [];
     const main = draw();
-    // vb 是 100×140：size 是高度。主株約 0.95 張照片高（直式照片最多 1.3 個短邊），底部稍微超出照片
-    const hMain = Math.min(0.97 * H, 1.3 * S) * sc, size = hMain / S;
-    const wMain = hMain * 100 / 140;
-    const motifs = [{ def: main, x: left ? (wMain * 0.42) / W : 1 - (wMain * 0.42) / W, y: 1 - (hMain * 0.47) / H, size, flip: !left }];
+    let size = sizeOf(hMain), wMain = hMain * 100 / 140, mx = xIn(left, wMain, 0.18), my = 1 - (hMain * 0.47) / H;
+    for (let t = 0; t < 5 && headsIn(main, mx, my, size, 0, !left); t++) { hMain *= 0.88; size = sizeOf(hMain); wMain = hMain * 100 / 140; mx = xIn(left, wMain, 0.18); my = 1 - (hMain * 0.47) / H; }
+    motifs.push({ def: main, x: mx, y: my, size, flip: !left });
     const dateLow = date && date.y0 > 0.5, dateTop = date && date.y1 < 0.5;
-    const sx = (fromLeft, w) => (fromLeft ? (w * sp) / W : 1 - (w * sp) / W); // 間距：旁邊的小枝離主株遠一點／近一點
     const slots = [];
-    // 2：另一個底角（日期在那裡時改靠在主株旁）
-    slots.push(dateLow ? { h: 0.5, x: sx(left, wMain * 0.88), rot: (left ? 1 : -1) * 0.12, flip: !left } : { h: 0.5, x: sx(!left, hMain * 0.5 * 0.36), flip: left });
-    // 3：主株旁邊一小枝
-    if (!dateLow) slots.push({ h: 0.36, x: sx(left, wMain * 0.95), rot: (left ? 1 : -1) * 0.18, flip: !left });
-    // 4–5：頂邊兩角垂下來（倒掛）
-    const hang = (fromLeft, h) => ({ h, x: sx(fromLeft, hMain * h * 0.3), top: true, rot: Math.PI + (fromLeft ? -1 : 1) * 0.15, flip: fromLeft });
-    if (!(dateTop && !left)) slots.push(hang(!left, 0.34));
-    if (!(dateTop && left)) slots.push(hang(left, 0.28));
-    // 6+：另一側再一枝、底邊靠內的小株、頂邊靠內再一枝
-    slots.push({ h: 0.3, x: sx(!left, hMain * 0.5 * 0.36 + hMain * 0.24), rot: (left ? -1 : 1) * 0.1, flip: left });
-    slots.push({ h: 0.24, x: sx(left, wMain * 1.25), rot: (left ? 1 : -1) * 0.22, flip: !left });
-    slots.push(hang(!left, 0.22), hang(left, 0.2));
-    slots.slice(0, n - 1).forEach((sl, i) => {
-      const def = draw(), h = hMain * sl.h;
-      // 頂邊的小枝：位置換算到頂邊（右側時往內收一點）
-      const x = sl.top && i >= 4 ? (sl.x < 0.5 ? sl.x + (hMain * 0.22) / W : sl.x - (hMain * 0.22) / W) : sl.x;
-      motifs.push({ def, x, y: sl.top ? (h * 0.45) / H : 1 - (h * 0.45) / H, size: size * sl.h, rot: sl.rot || 0, flip: sl.flip });
+    // 2：另一個底角的小枝（日期在那裡就靠到主株旁）
+    slots.push(dateLow ? { h: 0.38, side: left, near: true } : { h: 0.4, side: !left });
+    // 3：頂邊垂下來（主株那一側的對角）
+    if (!(dateTop && left)) slots.push({ h: 0.42, side: !left, hang: true });
+    // 4：主株旁邊一小枝
+    if (!dateLow) slots.push({ h: 0.3, side: left, near: true });
+    // 5：頂邊另一角垂下來
+    if (!(dateTop && !left)) slots.push({ h: 0.34, side: left, hang: true });
+    // 6：另一側底邊靠內一小枝
+    slots.push({ h: 0.26, side: !left, inner: true });
+    slots.slice(0, n - 1).forEach((sl) => {
+      const def = sl.hang ? drawHang() : draw();
+      if (!def) return;
+      const h = hMain * sl.h, w = h * 100 / 140;
+      let x = xIn(sl.side, w, 0.2);
+      if (sl.near) x = sl.side ? (wMain * 0.75 * sp + w * 0.35) / W : 1 - (wMain * 0.75 * sp + w * 0.35) / W;
+      if (sl.inner) x = sl.side ? (w * 1.3 * sp) / W : 1 - (w * 1.3 * sp) / W;
+      const y = sl.hang ? (h * 0.5) / H : 1 - (h * 0.47) / H;
+      motifs.push({ def, x, y, size: sizeOf(h), rot: sl.hang ? 0 : (sl.side ? 1 : -1) * 0.08, flip: sl.hang ? !sl.side : !sl.side });
     });
     drawStipple(ctx, W, H, { seed: o.seed, motifs });
   } else if (kind === 'printgrid') {
@@ -145,13 +165,13 @@ export function drawOverlay(kind, ctx, W, H, o, date) {
     // 第十二版：分布可以選（o.layout：四周／上下／左右／四角／天空／散落），預設四周。
     // 整張照片先切成對齊的格子，依分布把「最靠邊」的格子排在前面，連成一面一面的牆（散落則隔開放）。
     // 方格總面積不超過畫面 30%；碰到相機日期的格子不放。
-    const n = Math.max(1, Math.min(16, o.count || 4)), ink = INKS[Math.floor((o.seed || 1) % INKS.length)];
+    const n = Math.max(1, Math.min(9, o.count || 6)), ink = INKS[Math.floor((o.seed || 1) % INKS.length)];
     const layout = ['edge', 'band', 'sides', 'corner', 'top', 'scatter'].includes(o.layout) ? o.layout : 'edge';
     const margin = S * 0.03;
-    const tile = S * 0.17 * sc, gap = tile * 0.06 * sp, step = tile + gap;
+    const tile = S * (H > W * 1.05 ? 0.15 : 0.17) * sc, gap = tile * 0.06 * sp, step = tile + gap;
     const cols = Math.max(1, Math.floor((W - 2 * margin + gap) / step)), rows = Math.max(1, Math.floor((H - 2 * margin + gap) / step));
     const ox = (W - (cols * step - gap)) / 2, oy = (H - (rows * step - gap)) / 2;
-    const areaCap = Math.max(1, Math.floor((0.3 * W * H) / (step * step)));
+    const areaCap = Math.max(1, Math.floor((0.22 * W * H) / (step * step))); // 面積上限 22%
     const hitDate = (x, y) => dateRect && x < dateRect[0] + dateRect[2] + gap && x + tile > dateRect[0] - gap && y < dateRect[1] + dateRect[3] + gap && y + tile > dateRect[1] - gap;
     // 每一格：dist＝離這個分布的邊有幾格（0 最靠邊），along＝沿著邊的順序（同一圈裡連續排）
     const flipX = (o.seed || 1) % 2 === 1, flipY = ((o.seed || 1) >> 1) % 2 === 1;
@@ -172,6 +192,8 @@ export function drawOverlay(kind, ctx, W, H, o, date) {
         dist = Math.min(dl, dr, dt, db);
         const per = 2 * (cols + rows);
         along = dt === dist ? I : dr === dist ? cols + J : db === dist ? cols + rows + (cols - I) : per - J;
+        // 直照片的「四周」：先排上下兩條短邊，不排成 L 形的牆
+        if (H > W * 1.05 && layout === 'edge') along = (dt === dist || db === dist ? 0 : 1000) + (dt <= db ? I : cols + I) + (dl <= dr ? 0 : 0.5) * (dt === dist || db === dist ? 0 : 1) + (dt === dist || db === dist ? 0 : J);
       }
       all.push({ x: ox + i * step, y: oy + j * step, i, j, dist, along, rnd: r() });
     }
