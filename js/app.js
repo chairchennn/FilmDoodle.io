@@ -10,7 +10,7 @@ import {
   FRAMES, FRAME_COLORS, FREE_RATIO_FRAMES, cropAspect, computeCrop, layoutFrame, drawFrameBack, drawFrameFront, photoClip,
 } from './frames.js';
 import { TAPE_SHAPES, TAPE_PATTERNS, TAPE_COLORS, TAPE_MATERIALS, TAPE_MATERIAL_COLORWAYS, TAPE_SHAPE_GROUPS, TAPE_PATTERN_GROUPS, tapeOf, tapeAspect, drawTape } from './tape.js';
-import { PAPER_COLORS, PAPER_MATERIALS, PAPER_MATERIAL_DEFAULT_COLOR, PAPER_EDGES, PAPER_DEFAULT, paperColorOf, drawPaper } from './paper.js';
+import { PAPER_COLORS, PAPER_MATERIALS, PAPER_MATERIAL_DEFAULT_COLOR, PAPER_EDGES, PAPER_DEFAULT, paperColorOf, drawPaper as drawColorPaper } from './paper.js';
 import { STICKERS, CATEGORIES, HIDDEN_CATS, HIDDEN_IDS, PALETTE, drawStickerDef, stickerBox, isRecolorable } from './stickers.js';
 import { FOUR_LAYOUTS, PAPERS, fourLayout, drawPaper, drawPaperFront, cellCrop } from './fourcut.js';
 import { readPhotoDate } from './exif.js';
@@ -492,7 +492,7 @@ function drawSticker(ctx, st, L) {
     ctx.drawImage(st.img, -g.w / 2, -g.h / 2, g.w, g.h);
   } else if (st.kind === 'paper') {
     // 色紙：向量即時畫（匯出也清楚）；unit＝照片短邊，紋理才跟照片大小固定
-    drawPaper(ctx, paperPts(st.cut), g.w, g.h, { color: st.color, material: st.material, edge: st.edge || 'scissor', seed: st.cut?.seed ?? st.uid ?? 1, unit: Math.min(L.pw, L.ph) });
+    drawColorPaper(ctx, paperPts(st.cut), g.w, g.h, { color: st.color, material: st.material, edge: st.edge || 'scissor', seed: st.cut?.seed ?? st.uid ?? 1, unit: Math.min(L.pw, L.ph) });
   } else if (st.kind === 'tape') {
     if (st.shape) drawTape(ctx, g.w, g.h, { shape: st.shape, pattern: st.id, color: st.color, color2: st.color2, material: st.material || 'washi', seed: st.seed ?? st.uid ?? 1, patScale: st.patScale ?? 1, baseH: g.h / (st.aspect ?? 1) });
     else drawTape(ctx, g.w, g.h, tapeOf(st.id), st.color, st.seed ?? st.uid ?? 1, st.material || 'washi');
@@ -3132,7 +3132,7 @@ function paperSheet(color, material) {
   if (!paperSheetCache.has(key)) {
     const S = 900, c = makeCanvas(S, S), x = c.getContext('2d');
     x.translate(S / 2, S / 2);
-    drawPaper(x, [[0, 0], [1, 0], [1, 1], [0, 1]], S * 0.96, S * 0.96, { color, material, seed: 2, unit: S, edge: 'scissor' });
+    drawColorPaper(x, [[0, 0], [1, 0], [1, 1], [0, 1]], S * 0.96, S * 0.96, { color, material, seed: 2, unit: S, edge: 'scissor' });
     paperSheetCache.set(key, c);
     if (paperSheetCache.size > 6) { const k0 = paperSheetCache.keys().next().value; paperSheetCache.get(k0).width = 0; paperSheetCache.delete(k0); }
   }
@@ -3196,7 +3196,7 @@ function buildPaperUI() {
       const x = c.getContext('2d'), g = paperGeom({ shape: defaultCutShape(s.id) }), S = c.width * 0.78;
       const w = g.a >= 1 ? S : S * g.a, h = g.a >= 1 ? S / g.a : S;
       x.clearRect(0, 0, c.width, c.height); x.translate(c.width / 2, c.height / 2);
-      drawPaper(x, g.pts, w, h, { color, material, edge, seed: 4, unit: c.width * 2.2 });
+      drawColorPaper(x, g.pts, w, h, { color, material, edge, seed: 4, unit: c.width * 2.2 });
     });
     b.addEventListener('click', () => { addPaper({ shape: defaultCutShape(s.id), seed: 1 + Math.floor(Math.random() * 9999) }); });
     box.append(b);
@@ -3305,7 +3305,7 @@ function drawPaperToolArt(c) {
   sheets.forEach(([col, r], i) => {
     const w = u * 0.95, h = u * 0.72;
     x.save(); x.translate(c.width / 2 + (i - 1.5) * u * 0.16, c.height * 0.55); x.rotate(r);
-    drawPaper(x, i === 3 ? [[0, 0], [0.78, 0], [1, 0.26], [1, 1], [0, 1]] : [[0, 0], [1, 0], [1, 1], [0, 1]], w, h, { color: col, material: 'matte', seed: 3 + i, unit: u * 6 });
+    drawColorPaper(x, i === 3 ? [[0, 0], [0.78, 0], [1, 0.26], [1, 1], [0, 1]] : [[0, 0], [1, 0], [1, 1], [0, 1]], w, h, { color: col, material: 'matte', seed: 3 + i, unit: u * 6 });
     if (i === 3) { x.fillStyle = '#f6f1e4'; x.beginPath(); x.moveTo(w * 0.28, -h / 2); x.lineTo(w / 2, -h / 2 + h * 0.26); x.lineTo(w * 0.3, -h / 2 + h * 0.22); x.closePath(); x.fill(); }
     x.restore();
   });
