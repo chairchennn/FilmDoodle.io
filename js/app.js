@@ -863,11 +863,26 @@ function render() {
 function fitView() {
   if (view.hidden) return;
   const st = $('#stage'), cs = getComputedStyle(st);
-  const aw = Math.max(50, st.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
+  // 電腦：打開的小視窗蓋到畫布內容區時，照片往旁邊讓（只讓蓋到的部分）
+  let insL = 0, insR = 0;
+  if (!isPhone()) {
+    const sr = st.getBoundingClientRect(), cl = sr.left + parseFloat(cs.paddingLeft), cr = sr.right - parseFloat(cs.paddingRight), mid = (sr.left + sr.right) / 2;
+    for (const w of Object.keys(WINS)) {
+      if (!isOpen(w)) continue;
+      const pr = $(WINS[w].id).getBoundingClientRect();
+      if (!pr.width) continue;
+      if (pr.left > mid) insR = Math.max(insR, cr - pr.left + 12);
+      else if (pr.right < mid) insL = Math.max(insL, pr.right - cl + 12);
+    }
+    const room = st.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    insL = Math.max(0, insL); insR = Math.max(0, insR);
+    if (room - insL - insR < room * 0.45) { insL = 0; insR = 0; } // 讓太多就不讓（視窗很寬時照片太小）
+  }
+  const aw = Math.max(50, st.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - insL - insR);
   const ah = Math.max(50, st.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom));
   // 照片放在自己的捲動框裡（放大時可以捲），工具列和按鈕不會跟著捲走
   const vp = $('#viewport');
-  Object.assign(vp.style, { top: cs.paddingTop, right: cs.paddingRight, bottom: cs.paddingBottom, left: cs.paddingLeft });
+  Object.assign(vp.style, { top: cs.paddingTop, right: `${parseFloat(cs.paddingRight) + insR}px`, bottom: cs.paddingBottom, left: `${parseFloat(cs.paddingLeft) + insL}px` });
   const k0 = Math.min(aw / view.width, ah / view.height), cz = cellFocus(k0, aw, ah);
   const zz = cz ? cz.z : (state.zoom || 1), k = k0 * zz;
   view.style.width = Math.floor(view.width * k) + 'px';
@@ -962,8 +977,10 @@ const selectedSticker = () => state.stickers.find((s) => s.uid === state.selecte
 function select(id) {
   state.selected = id;
   const sk = state.stickers.find((s) => s.uid === id);
-  tapeEditUid = sk?.kind === 'tape' && !addingTape ? id : null;
-  paperEditUid = sk?.kind === 'paper' && !addingPaper ? id : null;
+  // 第十三版：選著的膠帶／色紙＝面板改的對象（剛貼上的也一樣）；「貼到照片上」和形狀格子永遠貼新的
+  tapeEditUid = sk?.kind === 'tape' ? id : null;
+  paperEditUid = sk?.kind === 'paper' ? id : null;
+  if (sk && isPhone() && !barHinted) { barHinted = true; setTimeout(() => toast('按完成回到文具', { ms: 2600 }), 900); }
   if (state.tool === 'tape') buildTapeUI();
   if (state.tool === 'paper' && isOpen('tool')) buildColorPaperUI();
   updateStickerBar();
@@ -1012,8 +1029,9 @@ function updateStickerBar() {
   if (!st) { showColors = false; return; }
   const colorable = st.kind === 'text' || st.kind === 'tape' || st.kind === 'paper' || (st.kind === 'svg' && isRecolorable(defOf(st)));
   $('#actRecut').hidden = st.kind !== 'img' && st.kind !== 'paper'; // 剪下的圖：第一格「再剪」（img 沒有「顏色」，一樣 8 顆）
-  const brushable = st.kind === 'tape';
-  $('#actBrush').hidden = !brushable; $('#actFlip').hidden = brushable || st.kind === 'paper'; // 膠帶：「翻轉」換成「樣式刷」；色紙沒有翻轉（維持 8 顆）
+  const brushable = st.kind === 'tape' || st.kind === 'paper';
+  $('#actBrush').hidden = !brushable; $('#actFlip').hidden = brushable;
+  $('#actDup').hidden = st.kind === 'paper'; // 色紙：「複製」換成「樣式刷」（維持 8 顆） // 膠帶：「翻轉」換成「樣式刷」；色紙沒有翻轉（維持 8 顆）
   const sw = $('#stickerColors');
   $('#actColor').hidden = !colorable;
   $('#actColorDot').style.background = st.color || '#fff';
@@ -1122,7 +1140,7 @@ function brushAt(p) {
     const { x, y, g } = toLocal(st, p), pad = (coarse ? 12 : 6) * pxPerCss();
     if (Math.abs(x) <= g.w / 2 + pad && Math.abs(y) <= g.h / 2 + pad && (st.kind !== 'paper' || paperHit(st, x, y, g, pad))) hit = st;
   }
-  if (!hit) { endBrush(); return; } // 點空白＝結束
+  if (!hit) { toast(brush.kind === 'tape' ? '沒點到膠帶；按「好了」結束' : '沒點到色紙；按「好了」結束'); return; } // 點偏了不會結束
   commitHistory();
   Object.assign(hit, brush.style);
   requestRender(); renderLayers();
@@ -1390,6 +1408,7 @@ view.addEventListener('wheel', (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (e.target.closest('input, textarea, dialog')) return;
+  if (brush && e.key === 'Escape') { endBrush(); return; }
   const sel = selectedSticker();
   if (!sel) return;
   const step = e.shiftKey ? 0.05 : 0.01;
@@ -1836,7 +1855,7 @@ for (const w of Object.keys(WINS)) {
     p.style.left = Math.min(Math.max(0, drag.x + e.clientX - drag.sx), ws.clientWidth - 80) + 'px';
     p.style.top = Math.min(Math.max(0, drag.y + e.clientY - drag.sy), winBottom() - p.offsetHeight) + 'px';
   });
-  const end = () => { if (drag) { drag = null; head.classList.remove('dragging'); saveWin(w); placeZoomBar(); } };
+  const end = () => { if (drag) { drag = null; head.classList.remove('dragging'); saveWin(w); placeZoomBar(); fitView(); } };
   head.addEventListener('pointerup', end);
   head.addEventListener('pointercancel', end);
   new ResizeObserver(() => {
@@ -1897,6 +1916,7 @@ function togglePane(t) {
   }
   setTab(t);
   setPanel(true, w);
+  $(WINS[w].id).querySelector('.tab-body').scrollTop = 0; // 抽屜顯示出來之後再捲回最上面
 }
 $('#btnPanelClose').addEventListener('click', (e) => { e.stopPropagation(); if (isPhone()) setDrawerMin('main', true); else setPanel(false, 'main'); });
 $('#btnPanelClose2').addEventListener('click', (e) => { e.stopPropagation(); if (isPhone()) setDrawerMin('tool', true); else setPanel(false, 'tool'); });
@@ -2651,6 +2671,7 @@ async function runAutoCut() {
   cut.auto = res; cut.mask = res.mask;
   cut.ctrl = toCtrl(sm, 18); cut.closed = true;
   openCutSync();
+  toast('自動圈好了；不準就拖白點修，或點背景去掉一塊', { ms: 4000 });
 }
 function applyWand(p) {
   if (!cut.auto) return;
@@ -2663,7 +2684,9 @@ function applyWand(p) {
 }
 function setCutMode(m) {
   if (cut.mode === m) return;
+  const had = (cut.closed && cut.ctrl.length >= 3) || (cut.mode === 'shape' && cut.shape);
   pushCutHist();
+  if (had) toast(`換成「${{ auto: '自動', draw: '手繪', points: '點點', shape: '形狀' }[m]}」了`, { label: '復原', run: () => { popCutHist(); openCutSync(); } });
   if (m !== 'shape' && cut.mode !== 'shape' && cut.ctrl.length) { cut.ctrl = []; cut.closed = false; }
   if (m === 'shape') { cut.ctrl = []; cut.closed = false; if (!cut.shape) cut.shape = defaultCutShape('circle'); }
   cut.mode = m;
@@ -3150,8 +3173,8 @@ function buildTapeUI() {
   const editing = !!sel;
   $('#tapeGo').dataset.editing = String(editing);
   $('#tapeEditNote').textContent = editing ? '正在修改照片上選著的這條膠帶' : '';
-  $('#btnTapeNew').hidden = !editing;
-  $('#btnTapeAdd').textContent = editing ? '完成修改' : '貼到照片上';
+  $('#btnTapeNew').hidden = true;
+  $('#btnTapeAdd').textContent = editing ? '再貼一條' : '貼到照片上';
 }
 function addTape() {
   const o = tapeOpts();
@@ -3166,18 +3189,14 @@ function addTape() {
   addSticker({ kind: 'tape', id: o.pattern, shape: o.shape, color: o.color, color2: o.color2, material: o.material, aspect: o.aspect, patScale: o.patScale,
     size: state.mode === 'four' ? sz * 1.15 : sz, x, y, rot: rot + (Math.random() - 0.5) * 0.16 });
   addingTape = false;
-  tapeEditUid = null;
   buildTapeUI();
 }
-$('#btnTapeAdd')?.addEventListener('click', () => {
-  if (tapeEditing()) { tapeEditUid = null; select(null); toast('膠帶改好了'); buildTapeUI(); return; }
-  addTape();
-});
+$('#btnTapeAdd')?.addEventListener('click', () => addTape());
 $('#btnTapeNew')?.addEventListener('click', () => { tapeEditUid = null; select(null); buildTapeUI(); });
 
 // ---------------------------------------------------------------- 文具：色紙（第十三版）
 // 選顏色、紙材 → 點一個形狀就貼一片到照片上；「自己剪…」打開剪下視窗剪一整張色紙
-let paperEditUid = null, addingPaper = false;
+let paperEditUid = null, addingPaper = false, barHinted = false;
 function paperEditing() { const st = selectedSticker(); return st?.kind === 'paper' && st.uid === paperEditUid ? st : null; }
 const paperSheetCache = new Map();
 function paperSheet(color, material) {

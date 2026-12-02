@@ -135,7 +135,7 @@
           <button type="button" data-act="color" id="actColor"><span class="color-dot" id="actColorDot"></span><span>顏色</span></button>
           <button type="button" data-act="brush" id="actBrush" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.2 4.1L19.9 9.8L12.6 17.1L6.9 11.4Z"/><path d="M6.9 11.4C4.6 13.4 4.5 16.3 3.6 20.3C7.6 19.4 10.6 19.3 12.6 17.1"/><path d="M16.6 6.6L13.2 10"/></svg><span>樣式刷</span></button>
           <button type="button" data-act="flip" id="actFlip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2L12.1 20.8"/><path d="M8.2 7.1L3.3 12L8.1 16.9Z"/><path d="M15.8 7.1L20.7 12L15.9 16.9Z"/></svg><span>翻轉</span></button>
-          <button type="button" data-act="dup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.3 8.2L19.8 8L20 19.8L8.1 20Z"/><path d="M15.9 7.9V4.2L4.2 4.1L4.1 15.9H7.9"/></svg><span>複製</span></button>
+          <button type="button" data-act="dup" id="actDup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.3 8.2L19.8 8L20 19.8L8.1 20Z"/><path d="M15.9 7.9V4.2L4.2 4.1L4.1 15.9H7.9"/></svg><span>複製</span></button>
           <button type="button" data-act="front"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.1 19.3L11.9 5.1M6.1 10.9L12 5L17.9 11"/></svg><span>最上層</span></button>
           <button type="button" data-act="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.1 4.7L11.9 18.9M6.1 13.1L12 19L17.9 13"/></svg><span>最下層</span></button>
           <button type="button" data-act="del" class="danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.9 7.1C9.6 6.9 14.4 6.9 19.1 7.1M9.9 6.9V4.5L14.1 4.4V6.9M6.9 7.2L8.1 19.9L15.9 20L17.1 7.2"/></svg><span>刪除</span></button>
@@ -359,6 +359,7 @@
           <div class="sub">
             <span class="sub-label">② 紙材</span>
             <div class="chips" id="paperMats" role="radiogroup" aria-label="紙材"></div>
+            <span class="sub-label">紙邊</span>
             <div class="chips" id="paperEdges" role="radiogroup" aria-label="紙邊"></div>
           </div>
           <div class="sub">
