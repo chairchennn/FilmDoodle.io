@@ -3,7 +3,7 @@
 
 import { drawCrossStitch, drawStipple, drawPrintDef, PAPER } from './print.js';
 import { MOTIF_STITCH, MOTIF_STIPPLE, ART_PRINTTILE } from './art/v8.js';
-import { MOTIF_STITCH2, MOTIF_STIPPLE2 } from './art/v9.js';
+import { MOTIF_STITCH2, MOTIF_STIPPLE2, MAIN_STIPPLE } from './art/v9.js';
 
 const rng = (seed) => { let s = (seed * 2654435761) >>> 0 || 3; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; }; };
 const pick = (r, list) => list[Math.floor(r() * list.length)];
@@ -123,6 +123,10 @@ export function drawOverlay(kind, ctx, W, H, o, date) {
     // 花頭（accent 部分）的中心，換算到照片 0–1 座標，檢查有沒有進中間的橢圓
     const headsIn = (def, x, y, size, rot = 0, flip = false) => {
       const k = (size * S) / 140, c = Math.cos(rot), sn = Math.sin(rot), fl = flip ? -1 : 1;
+      const toP = (px, py) => { const lx2 = (px - 50) * k * fl, ly = (py - 70) * k; return [(x * W + lx2 * c - ly * sn) / W, (y * H + lx2 * sn + ly * c) / H]; };
+      const inE = ([X, Y]) => ((X - 0.5) / 0.3) ** 2 + ((Y - 0.5) / 0.28) ** 2 < 1;
+      // 大花頭：花心往主角那一側 0.4 個半徑以內不能進橢圓（花瓣尖可以稍微伸進去）
+      if ((def.heads || []).some((h) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => inE(toP(h.cx + dx * h.R * 0.4, h.cy + dy * h.R * 0.4))))) return true;
       return def.parts.filter((p) => p.accent === true).some((p) => {
         const nums = (p.d.match(/-?\d+\.?\d*/g) || []).map(Number);
         for (let i = 0; i + 1 < nums.length; i += 2) {
@@ -134,10 +138,11 @@ export function drawOverlay(kind, ctx, W, H, o, date) {
     };
     const motifs = [];
     // 主株一定要有花頭（只有葉子的放在小枝）
-    const flowers = grow.filter((m) => m.parts.some((p) => p.accent === true));
-    const main = flowers[Math.floor(r() * flowers.length)] || draw();
+    // 審查後：主株是一朵大花頭（art/v9.js 的 MAIN_STIPPLE），花頭直徑約植物高度 1/3（≥ 0.18 短邊）
+    const main = MAIN_STIPPLE[Math.floor(r() * MAIN_STIPPLE.length)];
     let size = sizeOf(hMain), wMain = hMain * 100 / 140, mx = xIn(left, wMain, 0.18), my = 1 - (hMain * 0.47) / H;
-    for (let t = 0; t < 5 && headsIn(main, mx, my, size, 0, !left); t++) { hMain *= 0.88; size = sizeOf(hMain); wMain = hMain * 100 / 140; mx = xIn(left, wMain, 0.18); my = 1 - (hMain * 0.47) / H; }
+    // 花頭直徑至少 0.18 短邊：縮到 0.53 短邊就不再縮
+    for (let t = 0; t < 5 && hMain * 0.88 >= 0.53 * S && headsIn(main, mx, my, size, 0, !left); t++) { hMain *= 0.88; size = sizeOf(hMain); wMain = hMain * 100 / 140; mx = xIn(left, wMain, 0.18); my = 1 - (hMain * 0.47) / H; }
     motifs.push({ def: main, x: mx, y: my, size, flip: !left });
     const dateLow = date && date.y0 > 0.5, dateTop = date && date.y1 < 0.5;
     const slots = [];

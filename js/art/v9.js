@@ -1097,6 +1097,22 @@ export const MOTIF_STIPPLE2 = [
     return [{ d: curve(st) + d + leafLine([47, 16], [30, 44], 12, 3) + leafLine([52, 34], [40, 70], 10, 2) + curve([[92, 74], [98, 80], [94, 86], [90, 82]]) }, { d: bells, accent: true }];
   })()), hang: true },
 ];
+// 第十三版審查：點描的「主株」——一朵大花頭（直徑約植物高度 1/3）＋莖和葉子，最多再一個小花苞。
+// heads：花心與半徑（圖案座標），由筆刷畫成放射的點線花瓣。不做「三朵細瓣花＋S 形長莖」（參考圖 12 的構圖）。
+const mainFlower = (id, name, { bend = 4, leaves, bud }) => {
+  const st = [[52, 140], [50 + bend * 0.5, 110], [50 - bend * 0.3, 80], [50, 62]];
+  let d = curve(st);
+  for (const [u, side, L, w] of leaves) { const [p, a] = onStem(st, u); d += leafLine(p, at(p, a + side * 0.75, L), w, side * 3); }
+  const heads = [{ cx: 50, cy: 38, R: 27 }];
+  if (bud) { const [p] = onStem(st, bud[0]), tip = [p[0] + bud[1], p[1] - 16]; d += curve([p, [p[0] + bud[1] * 0.6, p[1] - 8], tip]); heads.push({ cx: tip[0], cy: tip[1] - 4, R: 5.5, bud: true }); }
+  return { id, name, vb: [100, 140], main: true, parts: [{ d }], heads };
+};
+export const MAIN_STIPPLE = [
+  mainFlower('sp_main1', '大花（兩片葉）', { bend: 5, leaves: [[0.3, -1, 26, 9], [0.48, 1, 22, 8]] }),
+  mainFlower('sp_main2', '大花＋花苞', { bend: -4, leaves: [[0.25, 1, 24, 8]], bud: [0.42, -18] }),
+  mainFlower('sp_main3', '大花（三片葉）', { bend: 3, leaves: [[0.22, -1, 22, 8], [0.38, 1, 24, 8], [0.55, -1, 16, 6]] }),
+];
+
 
 // =====================================================================
 // 風格包與一鍵套用（主開發併進 doodles.js 的 PACKS / DOODLE_PRESETS）

@@ -305,10 +305,10 @@ function stippleDots(lx, def, toXY, dot, r, white = '#ffffff', yellow = '#E4EC5A
     } else lx.fillRect(X - d / 2, Y - d / 2, d, d);
   };
   // 沿一條折線（像素座標）放點：莖和葉是兩列錯開的點（rows = 2），花瓣點線一列；colorAt(X, Y, t) 決定黃或白
-  const row = (pts, colorAt, { rows = 2, ends = true, tips = false } = {}) => {
+  const row = (pts, colorAt, { rows = 2, ends = true, tips = false, dense = 1 } = {}) => {
     let tot = 0;
     for (let n = 1; n < pts.length; n++) tot += Math.hypot(pts[n][0] - pts[n - 1][0], pts[n][1] - pts[n - 1][1]);
-    let acc = 0, s0 = 0, k = 0, step = dot * (1.1 + r() * 0.1);
+    let acc = 0, s0 = 0, k = 0, step = (dot * (1.1 + r() * 0.1)) / dense;
     for (let n = 1; n < pts.length; n++) {
       const [x0, y0] = pts[n - 1], [x1, y1] = pts[n], len = Math.hypot(x1 - x0, y1 - y0);
       if (!len) continue;
@@ -322,7 +322,7 @@ function stippleDots(lx, def, toXY, dot, r, white = '#ffffff', yellow = '#E4EC5A
         put(X + nx * (off + j), Y + ny * (off + j), d, col, 0.85 + r() * 0.15);
         // 花瓣的尾端：點散開
         if (tips && u > 0.8 && r() < 0.5) { const a2 = r() * Math.PI * 2, rr = dot * (1.5 + r() * 2.5); put(X + Math.cos(a2) * rr, Y + Math.sin(a2) * rr, d * 0.8, white, 0.6 + r() * 0.4, false); }
-        step = dot * (1.1 + r() * 0.1);
+        step = (dot * (1.1 + r() * 0.1)) / dense;
       }
       s0 += len;
     }
@@ -347,8 +347,10 @@ function stippleDots(lx, def, toXY, dot, r, white = '#ffffff', yellow = '#E4EC5A
     }
   });
   const hp = heads.map((h) => { const [X, Y] = toXY(h.cx, h.cy), [X2, Y2] = toXY(h.cx + h.R, h.cy); return { X, Y, R: Math.hypot(X2 - X, Y2 - Y) }; });
+  // 第十三版審查：主株的大花頭（def.heads：圖案座標的花心與半徑），花瓣放射點線比較密
+  const big = (def.heads || []).map((h) => { const [X, Y] = toXY(h.cx, h.cy), [X2, Y2] = toXY(h.cx + h.R, h.cy); return { X, Y, R: Math.hypot(X2 - X, Y2 - Y), bud: !!h.bud }; });
   // 花頭內側 45% 大部分是檸檬黃（約佔花頭點數的 1/3），外側白
-  const colorOf = (X, Y) => { for (const h of hp) { const q = Math.hypot(X - h.X, Y - h.Y) / h.R; if (q < 0.45) return r() < 0.8 ? yellow : white; } return white; };
+  const colorOf = (X, Y) => { for (const h of big) { const q = Math.hypot(X - h.X, Y - h.Y) / h.R; if (q < 0.5) return r() < 0.62 ? yellow : white; } for (const h of hp) { const q = Math.hypot(X - h.X, Y - h.Y) / h.R; if (q < 0.45) return r() < 0.8 ? yellow : white; } return white; };
   def.parts.forEach((p) => {
     for (const sp of flattenPath(p.d, 1)) row(sp.pts.map(([x, y]) => toXY(x, y)), p.accent === 'tint' ? () => (r() < 0.35 ? yellow : white) : p.accent ? colorOf : () => white, { rows: p.accent ? 1 : 2, ends: !p.accent });
   });
@@ -363,6 +365,17 @@ function stippleDots(lx, def, toXY, dot, r, white = '#ffffff', yellow = '#E4EC5A
       const L2 = h.R * 0.45;
       row(Array.from({ length: 4 }, (_, j) => { const t = (j / 3) * L2; return [h.X + Math.cos(a + 0.12) * (t + dot * 1.5), h.Y + Math.sin(a + 0.12) * (t + dot * 1.5)]; }), () => (r() < 0.85 ? yellow : white), { rows: 1, ends: false });
     }
+  });
+  // 大花頭：14–22 條放射點線，長短 0.6–1.0 倍，尾端微彎、點散開；點比莖密 1.5 倍；內側一半是檸檬黃（約佔 35–40%）
+  big.forEach((h) => {
+    const k = h.bud ? 8 : 16 + Math.floor(r() * 7), a0 = r() * Math.PI * 2;
+    for (let i = 0; i < k; i++) {
+      const a = a0 + (i / k) * Math.PI * 2 + (r() - 0.5) * 0.18, L = h.R * (0.6 + r() * 0.4), bend = (r() < 0.5 ? -1 : 1) * (0.15 + r() * 0.45);
+      const pts = Array.from({ length: 10 }, (_, j) => { const u = j / 9, aa = a + bend * u * u; return [h.X + Math.cos(aa) * (u * L + dot), h.Y + Math.sin(aa) * (u * L + dot)]; });
+      row(pts, colorOf, { rows: h.bud ? 1 : 2, ends: false, tips: true, dense: 1.5 });
+    }
+    // 花心一小撮黃點
+    for (let i = 0; i < k * 1.5; i++) { const a = r() * Math.PI * 2, rr = h.R * 0.18 * Math.sqrt(r()); put(h.X + Math.cos(a) * rr, h.Y + Math.sin(a) * rr, dot * (0.8 + r() * 0.3), r() < 0.8 ? yellow : white, 0.9, false); }
   });
 }
 // 光暈：外層 blur 3 倍點寬、淡；內層 1 倍點寬；最後點本身
