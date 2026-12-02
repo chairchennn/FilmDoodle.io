@@ -127,8 +127,14 @@ export async function autoMask(src, maxSide = 384) {
     for (const c of bg.colors) m = Math.min(m, d2(data, i, c));
     dist[p] = Math.sqrt(m);
   }
-  const T = Math.max(otsu(dist, N), bg.spread * 2.2, 18);
-  const bgm = floodFromBorder(w, h, (i) => dist[i] < T);
+  // 門檻：先用 Otsu；主角太小（<3%）就降低門檻再試一次（夜景、主角很亮很小時 Otsu 會切太高）
+  const T0 = Math.max(otsu(dist, N), bg.spread * 2.2, 18);
+  let T = T0, bgm = floodFromBorder(w, h, (i) => dist[i] < T);
+  for (const T1 of [Math.max(bg.spread * 2.2, 18, T0 * 0.6), Math.max(bg.spread * 1.6, 14, T0 * 0.4)]) {
+    let n = 0; for (let i = 0; i < N; i++) n += bgm[i];
+    if (N - n >= N * 0.04 || T1 >= T) break;
+    T = T1; bgm = floodFromBorder(w, h, (i) => dist[i] < T);
+  }
   // 邊緣上有多少像素被當成背景：太少＝背景太花（或主角貼滿邊）
   let edgeBg = 0, edgeN = 0;
   for (let x = 0; x < w; x++) { edgeBg += bgm[x] + bgm[(h - 1) * w + x]; edgeN += 2; }
@@ -145,8 +151,15 @@ export async function autoMask(src, maxSide = 384) {
   let tot = 0, inMain = 0;
   for (let i = 0; i < N; i++) if (fg[i]) { tot++; if (blob?.mask[i]) inMain++; }
   stats.share = +(tot ? inMain / tot : 0).toFixed(2);
+  stats.area = blob ? +(blob.area / N).toFixed(2) : 0;
   if (!blob || blob.area < N * 0.03 || blob.area > N * 0.9) return { fail: 'size', stats };
-  if (stats.share < 0.6) return { fail: 'busy', stats };
+  // 放寬（第十三版之二）：只要中間有一塊夠大的主角就先給使用者當起點，再拖點修；
+  // 真的到處都是碎塊（主角那塊不到 25%）或那塊不在中間附近才算失敗
+  let sx = 0, sy = 0;
+  for (let i = 0; i < N; i++) if (blob.mask[i]) { sx += i % w; sy += (i / w) | 0; }
+  const off = Math.hypot(sx / blob.area / w - 0.5, sy / blob.area / h - 0.5);
+  stats.off = +off.toFixed(2);
+  if (stats.share < 0.25 || off > 0.35) return { fail: 'busy', stats };
   return { mask: blob.mask, w, h, img, stats };
 }
 
