@@ -2443,6 +2443,7 @@ function openCutSync() {
   const shapeMode = cut.mode === 'shape';
   const has = shapeMode ? !!cut.shape : cut.closed && cut.ctrl.length >= 3;
   $('#cutShapeRow').hidden = !shapeMode;
+  $('#btnShapeToPts').hidden = !shapeMode;
   $('#cutStage').dataset.mode = cut.mode;
   $$('#cutShapes button').forEach((b) => b.setAttribute('aria-checked', String(shapeMode && b.dataset.id === cut.shape?.type)));
   $('#btnCutPaste').disabled = !has;
@@ -2719,6 +2720,8 @@ function buildCutUI() {
     toast('剪好了；「貼圖 → 我的」裡也找得到');
   });
   window.addEventListener('resize', () => { if ($('#cutDialog').open) { fitCutCanvas(); drawCut(); } });
+  // 下方區高度會變（形狀那一排）：剪的區域跟著重新算
+  new ResizeObserver(() => { if ($('#cutDialog').open) { fitCutCanvas(); drawCut(); } }).observe($('#cutStage'));
   // 裁切面板：取景／剪下形狀
   $('#btnCutStart').addEventListener('click', () => openCut());
   $('#btnCutCell').addEventListener('click', () => openCut());

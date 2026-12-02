@@ -2104,3 +2104,20 @@ details.cute-group summary { color: var(--ink-2); }
   .cut-shape-row { order: 5; flex-basis: 100%; flex-direction: row; align-items: center; }
   .cut-shapes { grid-template-columns: repeat(12, 1fr); flex: 1; }
 }
+.cut-stage { overflow: hidden; }
+.cut-stage canvas { position: absolute; left: 0; top: 0; }
+@media (max-width: 899px) {
+  .cut-bottom { padding-top: 10px; }
+  .cut-shape-row { margin-top: 6px; }
+  .cut-shapes button { min-height: 44px; flex-direction: row; justify-content: center; gap: 2px; font-size: 11px; }
+  .cut-shapes button canvas { width: 22px; height: 22px; }
+  .cut-shapes { grid-template-columns: repeat(4, 1fr); }
+  .cut-bottom .sub { margin-top: 6px; }
+  .cut-actions { margin-top: 8px; }
+  .cut-actions > * { min-height: 44px; }
+}
+@media (max-width: 899px) {
+  .cut-shapes { grid-template-columns: repeat(6, 1fr); gap: 3px; }
+  .cut-shapes button { flex-direction: column; gap: 0; padding: 2px 0; min-height: 44px; font-size: 10.5px; }
+  .cut-shapes button canvas { width: 20px; height: 20px; }
+}
