@@ -108,7 +108,7 @@ const state = {
   doodle: { preset: 'pencil', pack: 'pencil', layout: 'edge', count: 16, countTouched: false, scale: 100, spacing: 1, seed: 1, glow: null },
   frame: { id: 'none', color: FRAME_COLORS[0], slideColor: '#f4f1ea', archColor: '#a99bc5', caption: '', filmNo: 12, crop: XF0(), seed: 7, ratio: 0, paper: 'dots' },
   cropCell: 0,
-  tools: { order: [...TOOLS], hidden: [] }, cropMode: 'frame', tapeMat: 'washi', tapeShape: 'strip', tapePattern: 'tp_plain', tapeWay: 0, tool: 'crop', zoom: 1, filmCell: -1,
+  tools: { order: [...TOOLS], hidden: [] }, cropMode: 'frame', tapeMat: 'washi', tapeShape: 'strip', tapePattern: 'tp_plain', tapeWay: 0, tapeAspect: 1, tapePatScale: 1, tool: 'crop', zoom: 1, filmCell: -1,
   date: { on: false, value: todayISO(), format: 'yy', color: 'orange', pos: 'br', size: 'md' },
   glow: true,
   stickers: [], stash: { single: [], four: [] }, selected: null,
@@ -164,6 +164,8 @@ function loadPrefs() {
     if (TAPE_SHAPES.some((x) => x.id === p.tapeShape)) state.tapeShape = p.tapeShape;
     if (TAPE_PATTERNS.some((x) => x.id === p.tapePattern)) state.tapePattern = p.tapePattern;
     if (Number.isInteger(p.tapeWay) && p.tapeWay >= 0 && p.tapeWay < tapeWays().length) state.tapeWay = p.tapeWay;
+    if (typeof p.tapeAspect === 'number' && p.tapeAspect >= 0.6 && p.tapeAspect <= 1.8) state.tapeAspect = Math.round(p.tapeAspect * 10) / 10;
+    if (typeof p.tapePatScale === 'number' && p.tapePatScale >= 0.5 && p.tapePatScale <= 2) state.tapePatScale = Math.round(p.tapePatScale * 10) / 10;
     if (p.ver !== 8 && state.doodle.preset === 'none') Object.assign(state.doodle, { preset: 'pencil', pack: 'pencil', layout: 'edge', count: 16 }); // 文具面板不記，下次打開回到主工具
   } catch { /* 無法讀取就用預設值 */ }
 }
@@ -178,7 +180,7 @@ function savePrefs() {
       localStorage.setItem(STORE_KEY, JSON.stringify({
         preset: state.preset, adj: state.adj, mode: state.mode,
         frame: { id: f.id, color: f.color, slideColor: f.slideColor, archColor: f.archColor, ratio: f.ratio, paper: f.paper },
-        tools: state.tools, ver: 8, tapeMat: state.tapeMat, tapeShape: state.tapeShape, tapePattern: state.tapePattern, tapeWay: state.tapeWay,
+        tools: state.tools, ver: 8, tapeMat: state.tapeMat, tapeShape: state.tapeShape, tapePattern: state.tapePattern, tapeWay: state.tapeWay, tapeAspect: state.tapeAspect, tapePatScale: state.tapePatScale,
         date: { on: d.on, format: d.format, color: d.color, pos: d.pos, size: d.size },
         glow: state.glow, tab: TABS.includes(state.tab) ? state.tab : 'film',
         doodle: { ...state.doodle, seed: 1 },
@@ -366,7 +368,8 @@ function stickerGeom(st, L) {
     const a = st.img.width / st.img.height;
     if (a >= 1) { w = unit; h = unit / a; } else { h = unit; w = unit * a; }
   } else if (st.kind === 'tape') {
-    w = unit; h = unit * tapeAspect(st.shape || 'strip');
+    // 第十三版：寬窄倍率 st.aspect（花紋大小不跟著變，跟形狀原本的高綁定）
+    w = unit; h = unit * tapeAspect(st.shape || 'strip') * (st.aspect ?? 1);
   } else {
     h = unit * 0.42;
     w = textLayout(st, h).w;
@@ -456,7 +459,7 @@ function drawSticker(ctx, st, L) {
   } else if (st.kind === 'img') {
     ctx.drawImage(st.img, -g.w / 2, -g.h / 2, g.w, g.h);
   } else if (st.kind === 'tape') {
-    if (st.shape) drawTape(ctx, g.w, g.h, { shape: st.shape, pattern: st.id, color: st.color, color2: st.color2, material: st.material || 'washi', seed: st.seed ?? st.uid ?? 1 });
+    if (st.shape) drawTape(ctx, g.w, g.h, { shape: st.shape, pattern: st.id, color: st.color, color2: st.color2, material: st.material || 'washi', seed: st.seed ?? st.uid ?? 1, patScale: st.patScale ?? 1, baseH: g.h / (st.aspect ?? 1) });
     else drawTape(ctx, g.w, g.h, tapeOf(st.id), st.color, st.seed ?? st.uid ?? 1, st.material || 'washi');
   } else {
     drawTextSticker(ctx, st, g.w, g.h, st.glow ?? state.glow);
@@ -837,6 +840,15 @@ function drawSelection(ctx, st, L) {
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.4 * k; ctx.lineCap = 'round';
   const q = r * 0.4;
   ctx.beginPath(); ctx.moveTo(x0 - q, y0 - q); ctx.lineTo(x0 + q, y0 + q); ctx.moveTo(x0 + q, y0 - q); ctx.lineTo(x0 - q, y0 + q); ctx.stroke();
+  // 膠帶：長邊中點的寬度把手（拖上下改寬窄）
+  if (st.kind === 'tape') {
+    ctx.save();
+    ctx.shadowBlur = 3 * k;
+    ctx.fillStyle = '#fffdf6'; ctx.strokeStyle = '#3d302a'; ctx.lineWidth = 1.6 * k;
+    ctx.beginPath(); rrect(ctx, -11 * k, y0 - 5 * k, 22 * k, 10 * k, 5 * k); ctx.fill(); ctx.shadowBlur = 0; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-5 * k, y0); ctx.lineTo(5 * k, y0); ctx.stroke();
+    ctx.restore();
+  }
   // 旋轉 / 縮放：白色圓鈕＋一個繞 3/4 圈的箭頭
   ctx.shadowBlur = 4 * k;
   ctx.fillStyle = '#fff';
@@ -903,13 +915,15 @@ function syncAdjustUI() {
   else updateStickerBar();
 }
 function updateStickerBar() {
-  const st = adjusting() ? null : selectedSticker(), bar = $('#stickerBar');
+  const st = adjusting() || brush ? null : selectedSticker(), bar = $('#stickerBar');
   bar.hidden = !st;
   $('#app').dataset.selected = String(!!st);
   $('#stageTools').hidden = !!st || !hasContent();
   if (!st) { showColors = false; return; }
   const colorable = st.kind === 'text' || st.kind === 'tape' || (st.kind === 'svg' && isRecolorable(defOf(st)));
   $('#actRecut').hidden = st.kind !== 'img'; // 剪下的圖：第一格「再剪」（img 沒有「顏色」，一樣 8 顆）
+  const brushable = st.kind === 'tape';
+  $('#actBrush').hidden = !brushable; $('#actFlip').hidden = brushable; // 膠帶：「翻轉」換成「樣式刷」（維持 8 顆）
   const sw = $('#stickerColors');
   $('#actColor').hidden = !colorable;
   $('#actColorDot').style.background = st.color || '#fff';
@@ -952,6 +966,7 @@ $('#stickerBar').addEventListener('click', (e) => {
   switch (btn.dataset.act) {
     case 'layers': togglePane('glue'); break;
     case 'recut': recutSticker(st); break;
+    case 'brush': startBrush(st); break;
     case 'color':
       if (st.kind === 'tape') {
         tapeEditUid = st.uid;
@@ -986,6 +1001,39 @@ function toLocal(st, p) {
   return { x: dx * c - dy * s, y: dx * s + dy * c, g };
 }
 let coarse = false; // 這次是手指（觸控）按的
+// ---- 樣式刷：把一條膠帶的樣式（形狀、花紋、配色、材質、寬度、花紋大小）刷到別條；位置大小角度不變
+let brush = null;
+const BRUSH_KEYS = { tape: ['shape', 'id', 'color', 'color2', 'material', 'aspect', 'patScale'], paper: ['color', 'material'] };
+function startBrush(st) {
+  const keys = BRUSH_KEYS[st.kind];
+  if (!keys) return;
+  brush = { kind: st.kind, from: st.uid, style: Object.fromEntries(keys.map((k) => [k, st[k]])) };
+  select(null);
+  syncBrushUI();
+  toast(st.kind === 'tape' ? '點其他膠帶就會換成這個樣式' : '點其他色紙就會換成這個顏色', { ms: 2600 });
+}
+function endBrush() { brush = null; syncBrushUI(); }
+function syncBrushUI() {
+  $('#brushTag').hidden = !brush;
+  if (brush) $('#brushTag span').textContent = brush.kind === 'tape' ? '樣式刷：點其他膠帶套用・可以連點' : '樣式刷：點其他色紙套用・可以連點';
+  $('#app').dataset.brush = String(!!brush);
+  updateStickerBar();
+}
+function brushAt(p) {
+  let hit = null;
+  for (let i = state.stickers.length - 1; i >= 0 && !hit; i--) {
+    const st = state.stickers[i];
+    if (st.kind !== brush.kind || st.uid === brush.from) continue;
+    const { x, y, g } = toLocal(st, p), pad = (coarse ? 12 : 6) * pxPerCss();
+    if (Math.abs(x) <= g.w / 2 + pad && Math.abs(y) <= g.h / 2 + pad) hit = st;
+  }
+  if (!hit) { endBrush(); return; } // 點空白＝結束
+  commitHistory();
+  Object.assign(hit, brush.style);
+  requestRender(); renderLayers();
+  commitHistory();
+  toast('已套用樣式', { label: '復原', run: undo });
+}
 function hitSticker(p, glued = false) {
   if (adjusting()) return null; // 調底圖時貼圖先不能動
   const pad = (coarse ? 12 : 6) * pxPerCss();
@@ -1001,6 +1049,7 @@ function hitHandle(st, p) {
   const { x, y, g } = toLocal(st, p), k = pxPerCss(), pad = 6 * k, r = 20 * k;
   if (Math.hypot(x + g.w / 2 + pad, y + g.h / 2 + pad) <= r) return 'del';
   if (Math.hypot(x - g.w / 2 - pad, y - g.h / 2 - pad) <= r) return 'rot';
+  if (st.kind === 'tape' && Math.abs(x) <= 22 * k && Math.abs(y + g.h / 2 + pad) <= 22 * k) return 'tw'; // 可點範圍 44px
   return null;
 }
 const clampSize = (s) => Math.min(3, Math.max(0.04, s));
@@ -1037,9 +1086,15 @@ view.addEventListener('pointerdown', (e) => {
     return;
   }
   if (pointers.size > 2) return;
+  if (brush) { brushAt(p); return; }
   if (sel) {
     const h = hitHandle(sel, p);
     if (h === 'del') { removeSticker(sel); gesture = null; return; }
+    if (h === 'tw') {
+      const g = stickerGeom(sel, lastL), l = toLocal(sel, p);
+      gesture = { type: 'tw', a0: sel.aspect ?? 1, y0: Math.max(4, Math.abs(l.y)), h0: g.h };
+      return;
+    }
     if (h === 'rot') {
       const g = stickerGeom(sel, lastL);
       gesture = { type: 'rot', cx: g.cx, cy: g.cy, d0: Math.hypot(p.x - g.cx, p.y - g.cy) || 1, a0: Math.atan2(p.y - g.cy, p.x - g.cx), size0: sel.size, rot0: sel.rot };
@@ -1171,6 +1226,11 @@ view.addEventListener('pointermove', (e) => {
     sel.x = (p.x - gesture.ox - lastL.x) / lastL.pw;
     sel.y = (p.y - gesture.oy - lastL.y) / lastL.ph;
     clampPos(sel);
+  } else if (gesture.type === 'tw') {
+    const l = toLocal(sel, p), pad = 6 * pxPerCss();
+    const want = Math.max(2, Math.abs(l.y) - pad) / Math.max(2, gesture.y0 - pad);
+    sel.aspect = Math.round(Math.min(1.8, Math.max(0.6, gesture.a0 * want)) * 20) / 20;
+    if (tapeEditing() === sel) { state.tapeAspect = sel.aspect; syncTapeSliders(); }
   } else if (gesture.type === 'rot') {
     sel.size = clampSize((gesture.size0 * Math.hypot(p.x - gesture.cx, p.y - gesture.cy)) / gesture.d0);
     sel.rot = snapRot(gesture.rot0 + Math.atan2(p.y - gesture.cy, p.x - gesture.cx) - gesture.a0);
@@ -1747,6 +1807,7 @@ $('#btnPanelClose').addEventListener('click', (e) => { e.stopPropagation(); if (
 $('#btnPanelClose2').addEventListener('click', (e) => { e.stopPropagation(); if (isPhone()) setDrawerMin('tool', true); else setPanel(false, 'tool'); });
 for (const w of Object.keys(WINS)) $(WINS[w].id).querySelector('.panel-head').addEventListener('click', () => { if (isPhone() && $(WINS[w].id).dataset.min === 'true') setDrawerMin(w, false); });
 $('#btnAdjustDone').addEventListener('click', () => setPanel(false, 'tool'));
+$('#btnBrushDone').addEventListener('click', () => endBrush());
 $$('.tabs button').forEach((b) => b.addEventListener('click', () => togglePane(b.dataset.tab)));
 $$('[data-goto]').forEach((b) => b.addEventListener('click', () => togglePane(b.dataset.goto)));
 
@@ -2799,10 +2860,10 @@ function tapeThumb(key, w, h, opts, urgent = false, onDone = null) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, c.width, c.height);
     ctx.scale(dpr, dpr);
-    const a = tapeAspect(opts.shape), tw = Math.min(w * 0.86, (h * 0.8) / a);
+    const a = tapeAspect(opts.shape) * (opts.aspect || 1), tw = Math.min(w * 0.86, (h * 0.8) / a);
     ctx.translate(w / 2, h / 2);
     ctx.rotate(-0.05);
-    drawTape(ctx, tw, tw * a, opts);
+    drawTape(ctx, tw, tw * a, { ...opts, baseH: (tw * a) / (opts.aspect || 1) });
     c._done = true;
     if (c._after) { const f = c._after; c._after = null; f(c); }
   }, urgent);
@@ -2823,8 +2884,23 @@ function setTapeMat(id) {
 }
 function tapeOpts(shape = state.tapeShape, pid = state.tapePattern, way = state.tapeWay, mat = state.tapeMat) {
   const cw = tapeWayOf(pid, way, mat);
-  return { shape, pattern: pid, color: cw[0], color2: cw[1] || cw[0], material: mat, seed: 5 };
+  return { shape, pattern: pid, color: cw[0], color2: cw[1] || cw[0], material: mat, seed: 5, aspect: state.tapeAspect, patScale: state.tapePatScale };
 }
+// 膠帶寬度、花紋大小（素色沒有花紋 → 停用）
+const tapeWidthWord = (v) => (v <= 80 ? '細' : v >= 130 ? '寬' : '標準');
+const tapePatWord = (v) => (v <= 80 ? '小' : v >= 130 ? '大' : '標準');
+function syncTapeSliders() {
+  const w = $('#tapeWidth'), ps = $('#tapePatScale');
+  if (!w) return;
+  w.value = Math.round(state.tapeAspect * 100); w.parentElement.querySelector('output').textContent = tapeWidthWord(+w.value);
+  ps.value = Math.round(state.tapePatScale * 100); ps.parentElement.querySelector('output').textContent = tapePatWord(+ps.value);
+  const plain = tapeOf(state.tapePattern).group === 'plain' || tapeOf(state.tapePattern).kind === 'plain';
+  ps.disabled = plain; ps.closest('.slider').classList.toggle('off', plain);
+}
+$('#tapeWidth')?.addEventListener('input', (e) => { state.tapeAspect = +e.target.value / 100; syncTapeSliders(); applyTapeToSelected(); savePrefs(); });
+$('#tapePatScale')?.addEventListener('input', (e) => { state.tapePatScale = +e.target.value / 100; syncTapeSliders(); applyTapeToSelected(); savePrefs(); });
+$('#tapeWidth')?.addEventListener('change', () => buildTapeUI());
+$('#tapePatScale')?.addEventListener('change', () => buildTapeUI());
 // 修改模式：在照片上點了某一條膠帶 → 面板改的是那一條；剛貼上去的不算（避免想貼第二條時改到第一條）
 let tapeEditUid = null, addingTape = false;
 function tapeEditing() {
@@ -2835,7 +2911,7 @@ function applyTapeToSelected() {
   const st = tapeEditing();
   if (!st) return;
   const o = tapeOpts();
-  Object.assign(st, { shape: o.shape, id: o.pattern, color: o.color, color2: o.color2, material: o.material });
+  Object.assign(st, { shape: o.shape, id: o.pattern, color: o.color, color2: o.color2, material: o.material, aspect: o.aspect, patScale: o.patScale });
   updateStickerBar();
   requestRender();
 }
@@ -2845,6 +2921,7 @@ function syncTapeFromSticker(st) {
   const p = tapeOf(st.id);
   state.tapeShape = st.shape || 'strip';
   state.tapePattern = p.id;
+  state.tapeAspect = st.aspect ?? 1; state.tapePatScale = st.patScale ?? 1;
   if (st.material) state.tapeMat = st.material;
   const ways = tapeWays(p.id, state.tapeMat);
   let k = ways.findIndex((w) => w[0] === st.color && (w[1] || w[0]) === (st.color2 || st.color));
@@ -2915,6 +2992,7 @@ function buildTapeUI() {
     }
   }
   $$('#tapeMats .chip').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.id === state.tapeMat)));
+  syncTapeSliders();
   // 預覽＋貼上
   const o = tapeOpts();
   const pv = $('#tapePreview'), pc = pv.getContext('2d'), pdpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
@@ -2936,9 +3014,9 @@ function addTape() {
   let k = n;
   while (k < n + TAPE_SPOTS.length && near(TAPE_SPOTS[k % TAPE_SPOTS.length])) k++;
   const [x, y, rot, size] = TAPE_SPOTS[k % TAPE_SPOTS.length];
-  const sz = o.shape === 'block' ? size * 0.7 : o.shape === 'short' ? size * 0.8 : size;
+  const sz = o.shape === 'dot' ? 0.08 : o.shape === 'block' ? size * 0.7 : o.shape === 'short' ? size * 0.8 : TAPE_SHAPES.find((x) => x.id === o.shape)?.group === 'shape' ? size * 0.45 : size; // 圓點貼小小的
   addingTape = true;
-  addSticker({ kind: 'tape', id: o.pattern, shape: o.shape, color: o.color, color2: o.color2, material: o.material,
+  addSticker({ kind: 'tape', id: o.pattern, shape: o.shape, color: o.color, color2: o.color2, material: o.material, aspect: o.aspect, patScale: o.patScale,
     size: state.mode === 'four' ? sz * 1.15 : sz, x, y, rot: rot + (Math.random() - 0.5) * 0.16 });
   addingTape = false;
   tapeEditUid = null;

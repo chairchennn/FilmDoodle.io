@@ -2127,3 +2127,12 @@ details.cute-group summary { color: var(--ink-2); }
 .cut-auto-row .s-label { font-size: 12.5px; }
 #autoNote { margin: 2px 0 0; font-size: 12px; }
 @media (min-width: 900px) { .cut-auto-row { order: 5; flex-basis: 100%; } }
+
+/* 膠帶寬度、花紋大小 */
+.tape-slider { margin-top: 6px; }
+.tape-slider.off { opacity: .45; }
+/* 樣式刷標籤 */
+.brush-tag { background: #fbe9c8; }
+.app[data-brush="true"] .view { cursor: copy; }
+@media (min-width: 900px) { .app[data-brush="true"] ~ .toast { top: calc(var(--top-h) + 66px); } }
+@media (max-width: 899px) { .app[data-brush="true"] .stage { padding-top: 54px; } .brush-tag { left: 8px; transform: none; } }
