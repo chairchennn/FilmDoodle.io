@@ -186,7 +186,7 @@ export const PACKS = {
     colors: ['#FF7FB6', '#FFA24C', '#C8F25A', '#7FF2D2', '#FF5A5F'], recolor: 0.3,
     small: each(['nk_heart', 'nk_hearts2', 'nk_stars', 'nk_starline', 'nk_glint', 'nk_glints', 'nk_sparkle', 'nk_note', 'nk_bang', 'nk_swirl', 'nk_crown', 'nk_bolt', 'nk_arrowheart', 'nk_wave'], 1),
     medium: each(['nk_peace', 'nk_cat', 'nk_squint', 'nk_kiss', 'nk_love', 'nk_sleepy', 'nk_happy_jp', 'nk_kawaii', 'nk_suki', 'nk_yatta', 'nk_kira', 'nk_peace_jp', 'nk_heart', 'nk_glint']),
-    large: each(['nk_happy', 'nk_hmm', 'nk_yay', 'nk_double', 'nk_kawaii', 'nk_happy_jp']),
+    large: { ...each(['nk_happy', 'nk_hmm', 'nk_yay', 'nk_double', 'nk_kawaii', 'nk_happy_jp']), nk_heart: 2, nk_hearts2: 1 }, largeExtra: 1, // 美術總監：要有 2–3 個大空心愛心
     max: each(['nk_peace', 'nk_cat', 'nk_squint', 'nk_happy', 'nk_kiss', 'nk_hmm', 'nk_love', 'nk_yay', 'nk_double', 'nk_sleepy',
       'nk_happy_jp', 'nk_kawaii', 'nk_suki', 'nk_yatta', 'nk_kira', 'nk_peace_jp'], 1),
   },
