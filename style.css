@@ -2121,3 +2121,9 @@ details.cute-group summary { color: var(--ink-2); }
   .cut-shapes button { flex-direction: column; gap: 0; padding: 2px 0; min-height: 44px; font-size: 10.5px; }
   .cut-shapes button canvas { width: 20px; height: 20px; }
 }
+
+.cut-auto-row { margin-top: 6px; }
+.cut-auto-row .slider { grid-template-columns: auto 1fr 32px; }
+.cut-auto-row .s-label { font-size: 12.5px; }
+#autoNote { margin: 2px 0 0; font-size: 12px; }
+@media (min-width: 900px) { .cut-auto-row { order: 5; flex-basis: 100%; } }

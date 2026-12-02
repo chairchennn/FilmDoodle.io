@@ -13,6 +13,7 @@ import { TAPE_SHAPES, TAPE_PATTERNS, TAPE_COLORS, TAPE_MATERIALS, TAPE_MATERIAL_
 import { STICKERS, CATEGORIES, HIDDEN_CATS, HIDDEN_IDS, PALETTE, drawStickerDef, stickerBox, isRecolorable } from './stickers.js';
 import { FOUR_LAYOUTS, PAPERS, fourLayout, drawPaper, drawPaperFront, cellCrop } from './fourcut.js';
 import { readPhotoDate } from './exif.js';
+import { autoMask, wandRemove, maskOutline } from './autocut.js';
 import { MARGINS, smoothLoop, polyArea, drawCutPhoto, makeCutSticker, drawCutPreview, hasTransparency, splineLoop, toCtrl, CUT_SHAPES, shapePts, shapeToCtrl, drawShapeIcon } from './cutout.js';
 import { XF0, normXf, xfCrop, xfPan, drawXf, ZOOM_MAX, ANGLE_MAX } from './photoxf.js';
 
@@ -2443,6 +2444,7 @@ function openCutSync() {
   const shapeMode = cut.mode === 'shape';
   const has = shapeMode ? !!cut.shape : cut.closed && cut.ctrl.length >= 3;
   $('#cutShapeRow').hidden = !shapeMode;
+  $('#cutAutoRow').hidden = cut.mode !== 'auto';
   $('#btnShapeToPts').hidden = !shapeMode;
   $('#cutStage').dataset.mode = cut.mode;
   $$('#cutShapes button').forEach((b) => b.setAttribute('aria-checked', String(shapeMode && b.dataset.id === cut.shape?.type)));
@@ -2451,12 +2453,47 @@ function openCutSync() {
   $('#btnCutUndo').disabled = !cut.hist.length;
   $('#btnCutClose').hidden = !(cut.mode === 'points' && !cut.closed && cut.ctrl.length >= 3);
   $$('[data-cutmode]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.cutmode === cut.mode)));
-  $('#cutTip').hidden = shapeMode ? !!cut.shapeTipped : cut.ctrl.length > 0;
-  $('#cutTip').textContent = shapeMode ? '拖形狀移動・拖角放大縮小・拖邊拉長・上面的圓鈕轉動'
+  $('#cutTip').hidden = cut.autoBusy ? false : shapeMode ? !!cut.shapeTipped : cut.ctrl.length > 0;
+  $('#cutTip').textContent = cut.autoBusy ? '找主角中…' : cut.mode === 'auto' ? '點背景去掉一塊・拖白色的點修形狀'
+    : shapeMode ? '拖形狀移動・拖角放大縮小・拖邊拉長・上面的圓鈕轉動'
     : cut.mode === 'points' ? '沿著主角一點一點點下去，點回第一個點就連成形狀'
       : (finePointer() ? '沿著要留的地方拖曳畫一圈・滾輪放大檢視' : '用手指沿著要留的地方畫一圈・兩指放大檢視');
   $$('#cutMargins .chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === cut.margin)));
   drawCut();
+}
+// 自動找主角（全部在裝置上算）；找不到就改成手繪
+let autoJob = 0;
+async function runAutoCut() {
+  const job = ++autoJob, img = cut.image;
+  if (!img) return;
+  cut.autoBusy = true; cut.ctrl = []; cut.closed = false; openCutSync();
+  const t0 = performance.now();
+  let res;
+  try { res = await autoMask(img); } catch (err) { console.error(err); res = { fail: 'error' }; }
+  if (job !== autoJob || cut.image !== img || cut.mode !== 'auto') return;
+  cut.autoBusy = false;
+  cut.lastAutoMs = Math.round(performance.now() - t0);
+  $('#cutStage').dataset.auto = JSON.stringify({ ms: cut.lastAutoMs, fail: res.fail || '', ...(res.stats || {}) }); // 給 QA 看的數字
+  const loop = !res.fail && maskOutline(res.mask, res.w, res.h), sm = loop && smoothLoop(loop);
+  if (!sm) {
+    cut.mode = 'draw'; cut.auto = null; cut.mask = null;
+    toast('背景太花，自動找不到；請沿著主角畫一圈', { ms: 4500 });
+    openCutSync();
+    $('#cutTip').hidden = false; $('#cutTip').textContent = '背景太花，自動找不到；請沿著主角畫一圈';
+    return;
+  }
+  cut.auto = res; cut.mask = res.mask;
+  cut.ctrl = toCtrl(sm, 18); cut.closed = true;
+  openCutSync();
+}
+function applyWand(p) {
+  if (!cut.auto) return;
+  const m = wandRemove(cut.auto, cut.mask, p.x, p.y, +$('#wandTol').value);
+  const loop = m && maskOutline(m, cut.auto.w, cut.auto.h), sm = loop && smoothLoop(loop);
+  if (!sm) { toast('這裡去掉就沒有主角了；調低「相近程度」再試試'); return; }
+  pushCutHist();
+  cut.mask = m; cut.ctrl = toCtrl(sm, 18); cut.closed = true;
+  openCutSync();
 }
 function setCutMode(m) {
   if (cut.mode === m) return;
@@ -2598,6 +2635,7 @@ function buildCutUI() {
       const near = cut.ctrl.findIndex(([x, y]) => Math.hypot(R.x + x * R.w - p.px, R.y + y * R.h - p.py) < hitR);
       if (cut.mode === 'points' && !cut.closed && near === 0 && cut.ctrl.length >= 3) { pushCutHist(); cut.closed = true; openCutSync(); return; }
       if (near >= 0) { pushCutHist(); cut.dragPt = near; }
+      else if (cut.mode === 'auto') { if (!cut.autoBusy && p.x >= 0 && p.y >= 0 && p.x <= 1 && p.y <= 1) applyWand(p); return; }
       else if (cut.mode === 'points') { if (!cut.closed) { pushCutHist(); cut.ctrl.push([clamp01(p.x), clamp01(p.y)]); openCutSync(); } }
       else cut.drawing = [[p.x, p.y]];
     }
@@ -2655,8 +2693,10 @@ function buildCutUI() {
   $('#btnCutRedo').addEventListener('click', () => {
     pushCutHist(); cut.ctrl = []; cut.closed = false; cut.view = { k: 1, x: 0, y: 0 };
     if (cut.mode === 'shape') cut.shape = defaultCutShape(cut.shape?.type);
+    if (cut.mode === 'auto') { runAutoCut(); return; }
     openCutSync();
   });
+  $('#wandTol').addEventListener('input', (e) => { e.target.parentElement.querySelector('output').textContent = e.target.value; });
   $$('[data-cutmode]').forEach((b) => b.addEventListener('click', () => setCutMode(b.dataset.cutmode)));
   // 形狀：12 種（線稿圖示＋名稱）
   for (const s of CUT_SHAPES) {

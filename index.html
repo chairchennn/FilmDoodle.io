@@ -432,12 +432,20 @@
     <div class="sub">
       <span class="sub-label">剪法</span>
       <div class="seg cut-modes" role="radiogroup" aria-label="剪法">
-        <button type="button" role="radio" data-cutmode="auto" aria-checked="false" hidden>自動</button>
+        <button type="button" role="radio" data-cutmode="auto" aria-checked="false">自動</button>
         <button type="button" role="radio" data-cutmode="draw" aria-checked="true">手繪</button>
         <button type="button" role="radio" data-cutmode="points" aria-checked="false">點點</button>
         <button type="button" role="radio" data-cutmode="shape" aria-checked="false">形狀</button>
       </div>
       <button class="chip" type="button" id="btnCutClose" hidden>連成形狀</button>
+    </div>
+    <div class="cut-auto-row" id="cutAutoRow" hidden>
+      <label class="slider wand">
+        <span class="s-label">點背景去掉一塊・相近程度</span>
+        <input type="range" min="10" max="60" step="1" value="28" id="wandTol">
+        <output>28</output>
+      </label>
+      <p class="note" id="autoNote">背景單純時（天空、牆、桌面）最準。照片只在你的裝置上處理，不會上傳。不準的地方可以拖點修。</p>
     </div>
     <div class="cut-shape-row" id="cutShapeRow" hidden>
       <div class="cut-shapes" id="cutShapes" role="radiogroup" aria-label="形狀"></div>
