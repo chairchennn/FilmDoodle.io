@@ -2060,3 +2060,21 @@ details.cute-group summary { color: var(--ink-2); }
   .tool-edit { width: 64px; }
   .tool-edit .tool-art { width: 52px; }
 }
+
+/* v12 驗收修正 */
+.adjust-tag { z-index: 26; }
+@media (min-width: 900px) {
+  /* 電腦：標籤在畫布上緣正中間，蓋在小視窗上面 */
+  .adjust-tag { top: 14px; left: 50%; transform: translateX(-50%); }
+  /* 調底圖時提示往下讓，不蓋住「好了」 */
+  .app[data-adjusting="true"] ~ .toast { top: calc(var(--top-h) + 66px); }
+  /* 貼圖、膠帶的圖往下 2px，圖字間距 ≤6px */
+  .stationery-dock .rail button[data-tab="sticker"] .tool-art, .tool[data-tool="tape"] .tool-art { margin-top: 2px; }
+}
+@media (max-width: 899px) {
+  .app[data-adjusting="true"] ~ .toast { top: calc(var(--top-h) + 58px + env(safe-area-inset-top, 0px)); }
+  .toolrow .stationery-dock { padding-left: 8px; }
+  #zoomOut { display: block; }
+  /* 四格：「按住看原圖」不壓在長條右上角，放到畫布左下 */
+  .app[data-mode="four"] .stage-tools, .app[data-mode="four"][data-layout="strip"] .stage-tools { top: auto; bottom: 8px; left: 8px; right: auto; }
+}

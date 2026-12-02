@@ -743,12 +743,23 @@ function fitView() {
   // 照片放在自己的捲動框裡（放大時可以捲），工具列和按鈕不會跟著捲走
   const vp = $('#viewport');
   Object.assign(vp.style, { top: cs.paddingTop, right: cs.paddingRight, bottom: cs.paddingBottom, left: cs.paddingLeft });
-  const k = Math.min(aw / view.width, ah / view.height) * (state.zoom || 1);
+  const k0 = Math.min(aw / view.width, ah / view.height), cz = cellFocus(k0, aw, ah);
+  const zz = cz ? cz.z : (state.zoom || 1), k = k0 * zz;
   view.style.width = Math.floor(view.width * k) + 'px';
   view.style.height = Math.floor(view.height * k) + 'px';
-  $('#app').dataset.zoomed = String((state.zoom || 1) > 1.01);
+  $('#app').dataset.zoomed = String(zz > 1.01);
+  // 手機四格調某一格：自動放大到那一格，捲到正中間
+  if (cz) requestAnimationFrame(() => { vp.scrollLeft = cz.cx * k - vp.clientWidth / 2; vp.scrollTop = cz.cy * k - vp.clientHeight / 2; });
   const z = $('#zoomOut');
   if (z) z.textContent = `${Math.round((state.zoom || 1) * 100)}%`;
+}
+// 手機＋四格＋調底圖：格子太小（長條一格只有 100 多 px），自動放大到選中的那一格
+function cellFocus(k0, aw, ah) {
+  if (!isPhone() || state.mode !== 'four' || !adjusting() || !state.four.photos[state.cropCell]) return null;
+  const L = fourLayout(state.four.layout), kv = view.width / L.W, c = L.cells[state.cropCell];
+  const z = Math.min(3, (Math.min(aw / (c.w * kv), ah / (c.h * kv)) * 0.9) / k0);
+  if (z <= 1.05) return null;
+  return { z, cx: (c.x + c.w / 2) * kv, cy: (c.y + c.h / 2) * kv };
 }
 // 工作畫面縮放：50%–300%（只是看的大小，不影響匯出）
 function setZoom(z, keepCenter = true) {
@@ -851,7 +862,9 @@ function removeSticker(st) {
 function syncAdjustUI() {
   const on = adjusting();
   $('#adjustTag').hidden = !on;
+  const was = $('#app').dataset.adjusting === 'true';
   $('#app').dataset.adjusting = String(on);
+  if (on && !was) { $('#toast').hidden = true; clearTimeout(toastTimer); } // 剩下的提示不要蓋住「好了」
   if (on && state.selected) select(null);
   else updateStickerBar();
 }
@@ -1373,8 +1386,7 @@ function clearEdits() {
     state.four.photos.forEach((ph) => { if (ph) { ph.t = XF0(); ph.film = null; } });
     state.four.ver++;
   }
-  state.adj = defaultAdj(state.preset);
-  state.doodle.seed = 1 + Math.floor(Math.random() * 99999);
+  state.adj = defaultAdj(state.preset); // 塗鴉框（含排列）、相框款式保留
   if (state.photoDate) state.date.value = state.photoDate;
   state.filmCell = -1;
   afterNewWork(); syncDateUI();
@@ -1667,7 +1679,12 @@ function raiseWin(w) {
 for (const w of Object.keys(WINS)) $(WINS[w].id).addEventListener('pointerdown', () => raiseWin(w), true);
 function togglePane(t) {
   const w = winOf(t), cur = w === 'tool' ? state.tool : state.tab;
-  if (t === cur && isOpen(w)) { setPanel(false, w); return; }
+  if (t === cur && isOpen(w)) {
+    // 手機：再點一次同一個工具＝抽屜收成標題列／再展開（不整個關掉）
+    if (isPhone()) setDrawerMin(w, $(WINS[w].id).dataset.min !== 'true');
+    else setPanel(false, w);
+    return;
+  }
   setTab(t);
   setPanel(true, w);
 }
@@ -2227,7 +2244,7 @@ function renderMine(grid) {
   if (!state.mine.length) {
     const p = document.createElement('p');
     p.className = 'note';
-    p.textContent = '還沒有。按「裁切 → 匯入圖片來剪」或「剪這張照片」，剪好的會出現在這裡（只保留在這次打開的頁面）。';
+    p.textContent = '還沒有。按上面的「剪這張照片」或「匯入圖片來剪」，剪好的會出現在這裡（只保留在這次打開的頁面）。';
     grid.append(p);
     return;
   }
@@ -2252,7 +2269,7 @@ $('#glow').addEventListener('change', (e) => { state.glow = e.target.checked; re
 $('#btnClearStickers').addEventListener('click', () => {
   if (!state.stickers.length) { toast('照片上還沒有貼圖'); return; }
   state.stickers = []; select(null);
-  toast('已清除全部貼圖', { label: '復原', run: undo });
+  toast('已清除所有貼圖', { label: '復原', run: undo });
 });
 const stickerInput = $('#stickerInput');
 $('#btnUploadSticker').addEventListener('click', () => {
