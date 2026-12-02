@@ -127,6 +127,7 @@
 
       <div class="sticker-bar" id="stickerBar" hidden>
         <div class="sticker-actions">
+          <button type="button" data-act="recut" id="actRecut" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><path d="M8.5 8.5L20 18M8.5 15.5L20 6"/></svg><span>再剪</span></button>
           <button type="button" data-act="color" id="actColor"><span class="color-dot" id="actColorDot"></span><span>顏色</span></button>
           <button type="button" data-act="flip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2L12.1 20.8"/><path d="M8.2 7.1L3.3 12L8.1 16.9Z"/><path d="M15.8 7.1L20.7 12L15.9 16.9Z"/></svg><span>翻轉</span></button>
           <button type="button" data-act="dup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.3 8.2L19.8 8L20 19.8L8.1 20Z"/><path d="M15.9 7.9V4.2L4.2 4.1L4.1 15.9H7.9"/></svg><span>複製</span></button>
@@ -422,6 +423,7 @@
     </span>
   </div>
   <div class="cut-cells chips" id="cutCells" hidden></div>
+  <p class="cut-note" id="cutNote" hidden>用的是當初剪的照片；之後換底片不會改變已剪好的貼圖。</p>
   <div class="cut-stage" id="cutStage">
     <canvas id="cutCanvas"></canvas>
     <p class="cut-tip" id="cutTip">沿著要留的地方畫一圈</p>

@@ -122,6 +122,7 @@ export function makeCutSticker(photo, cut, maxSide = 1200) {
   ctx.imageSmoothingQuality = 'high';
   ctx.scale(k, k);
   drawCutPhoto(ctx, photo, -x0, -y0, w, h, cut);
+  c.cutBox = Math.max(bw, bh) / Math.max(w, h); // 剪下的外框長邊／原圖長邊（再剪時用來保持內容大小）
   return c;
 }
 

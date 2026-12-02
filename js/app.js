@@ -908,6 +908,7 @@ function updateStickerBar() {
   $('#stageTools').hidden = !!st || !hasContent();
   if (!st) { showColors = false; return; }
   const colorable = st.kind === 'text' || st.kind === 'tape' || (st.kind === 'svg' && isRecolorable(defOf(st)));
+  $('#actRecut').hidden = st.kind !== 'img'; // 剪下的圖：第一格「再剪」（img 沒有「顏色」，一樣 8 顆）
   const sw = $('#stickerColors');
   $('#actColor').hidden = !colorable;
   $('#actColorDot').style.background = st.color || '#fff';
@@ -949,6 +950,7 @@ $('#stickerBar').addEventListener('click', (e) => {
   if (!btn || !st) return;
   switch (btn.dataset.act) {
     case 'layers': togglePane('glue'); break;
+    case 'recut': recutSticker(st); break;
     case 'color':
       if (st.kind === 'tape') {
         tapeEditUid = st.uid;
@@ -2309,12 +2311,12 @@ function renderMine(grid) {
     const c = makeCanvas(112, 112), ctx = c.getContext('2d'), k = 100 / Math.max(m.img.width, m.img.height);
     ctx.drawImage(m.img, 56 - (m.img.width * k) / 2, 56 - (m.img.height * k) / 2, m.img.width * k, m.img.height * k);
     b.append(c);
-    b.addEventListener('click', () => addSticker({ kind: 'img', img: m.img, size: m.size || 0.32 }));
+    b.addEventListener('click', () => addSticker({ kind: 'img', img: m.img, size: m.size || 0.32, ...(m.cut ? { cut: m.cut } : {}) }));
     grid.append(b);
   });
 }
-function addMine(img, size) {
-  state.mine.unshift({ img, size });
+function addMine(img, size, cutInfo = null) {
+  state.mine.unshift({ img, size, cut: cutInfo });
   if (state.mine.length > 12) state.mine.length = 12;
   if (state.cat === 'mine') renderStickerGrid();
   renderCutHistory();
@@ -2341,7 +2343,7 @@ stickerInput.addEventListener('change', async () => {
     await img.decode();
     const c = makeCanvas(img.naturalWidth, img.naturalHeight);
     c.getContext('2d').drawImage(img, 0, 0);
-    const up = downscale(c, 1200);
+    const up = downscale(c, CUT_SRC_MAX);
     if (hasTransparency(up)) { addMine(up, 0.32); addSticker({ kind: 'img', img: up, size: 0.32 }); }
     else openCut({ img: up });
   } catch {
@@ -2353,32 +2355,56 @@ stickerInput.addEventListener('change', async () => {
 
 // ---------------------------------------------------------------- 剪下：剪紙台
 // 一指沿著主體畫一圈 → 自動平滑、白紙邊、剪刀折線；兩指只放大檢視（不改照片取景）
-const cut = { src: null, cell: -1, replaceUid: null, ctrl: [], closed: false, hist: [], mode: 'draw', dragPt: -1, drawing: null, view: { k: 1, x: 0, y: 0 }, margin: 'thin', seed: 1, pts: new Map(), pinch: null };
+// 第十三版：剪下的貼圖記住原圖和剪法（cut: { src, ctrl, shape, mode, margin, seed, box }），之後可以「再剪」
+const CUT_SRC_MAX = 2048; // 原圖長邊上限；複製出來的貼圖共用同一份
+const cut = { src: null, cell: -1, replaceUid: null, recut: false, ctrl: [], shape: null, closed: false, hist: [], mode: 'draw', dragPt: -1, drawing: null, view: { k: 1, x: 0, y: 0 }, margin: 'thin', seed: 1, pts: new Map(), pinch: null };
 function cutSourceImage() {
-  // 剪的是「已經套好色調」的照片，貼上去才和畫面一致
+  // 剪的是「已經套好色調」的照片，貼上去才和畫面一致；不含塗鴉框的小圖案（剪主角才不會一起剪進去）
   if (cut.src) return cut.src;
   if (state.mode === 'four') {
     const ph = state.four.photos[cut.cell];
     if (!ph) return null;
-    const L = fourLayout(state.four.layout), c = L.cells[cut.cell], k = 900 / Math.max(c.w, c.h), f = cellFilm(ph);
+    const src = ph.full || ph.preview;
+    const L = fourLayout(state.four.layout), c = L.cells[cut.cell], k = Math.min(CUT_SRC_MAX, Math.max(src.width, src.height)) / Math.max(c.w, c.h), f = cellFilm(ph);
     const w = Math.round(c.w * k), h = Math.round(c.h * k);
-    return applyFx(developBase(ph.preview, xfCrop(ph.preview.width, ph.preview.height, L.aspect, ph.t), w, h, { preset: f.preset, adj: f.adj, lutN: 33 }), { adj: f.adj, date: null }, null, true);
+    return applyFx(developBase(src, xfCrop(src.width, src.height, L.aspect, ph.t), w, h, { preset: f.preset, adj: f.adj, lutN: 33 }), { adj: f.adj, date: null }, null, true);
   }
-  // 複製一份：預覽的快取之後會被釋放
-  const pv = getPreviewPhoto(), c = makeCanvas(pv.width, pv.height);
-  c.getContext('2d').drawImage(pv, 0, 0);
-  return c;
+  const src = state.full || state.preview;
+  const crop = xfCrop(src.width, src.height, cropAspect(state.frame.id, src.width, src.height, state.frame.ratio), state.frame.crop);
+  const z = state.frame.crop.zoom || 1, k = Math.min(1, CUT_SRC_MAX / Math.max(crop.w * z, crop.h * z));
+  const w = Math.max(1, Math.round(crop.w * z * k)), h = Math.max(1, Math.round(crop.h * z * k));
+  return applyFx(developBase(src, crop, w, h, { preset: state.preset, adj: state.adj, lutN: 33 }), { adj: state.adj, date: null }, null, true);
+}
+// 再剪：打開剪下視窗並載入原本的點／形狀；舊的剪貼（沒有原圖）用貼圖本身當原圖
+let oldCutHinted = false;
+function recutSticker(st) {
+  if (st.kind !== 'img') return;
+  if (st.cut?.src) {
+    openCut({ recut: st.cut, replaceUid: st.uid });
+  } else {
+    openCut({ recut: { src: st.img, ctrl: [], shape: null, mode: 'draw', margin: 'none', seed: 1 + Math.floor(Math.random() * 9999) }, replaceUid: st.uid, legacy: true });
+    if (!oldCutHinted) { oldCutHinted = true; setTimeout(() => toast('這張是以前剪的，只能再剪小一點', { ms: 4000 }), 300); }
+  }
 }
 function openCut(opt = {}) {
-  if (!opt.img && !hasContent()) { toast('先選照片'); return; }
-  cut.src = opt.img || null;
+  const rc = opt.recut || null;
+  if (!opt.img && !rc && !hasContent()) { toast('先選照片'); return; }
+  cut.recut = !!rc;
+  cut.src = opt.img || rc?.src || null;
   cut.replaceUid = opt.replaceUid ?? null;
   cut.cell = state.mode === 'four' ? (state.four.photos[state.cropCell] ? state.cropCell : state.four.photos.findIndex(Boolean)) : -1;
-  cut.ctrl = []; cut.closed = false; cut.hist = [];
+  cut.ctrl = rc?.ctrl ? rc.ctrl.map((p) => p.slice()) : [];
+  cut.shape = rc?.shape ? { ...rc.shape } : null;
+  cut.closed = cut.ctrl.length >= 3; cut.hist = [];
   cut.view = { k: 1, x: 0, y: 0 };
-  cut.margin = state.frame.cut?.margin || 'thin';
-  cut.seed = 1 + Math.floor(Math.random() * 9999);
+  cut.mode = rc ? (rc.shape ? 'shape' : rc.mode === 'points' ? 'points' : cut.ctrl.length ? 'points' : 'draw') : (opt.mode || 'draw');
+  cut.margin = rc?.margin || state.frame.cut?.margin || 'thin';
+  cut.seed = rc?.seed || 1 + Math.floor(Math.random() * 9999);
   cut.image = cutSourceImage();
+  if (cut.mode === 'shape' && !cut.shape) cut.shape = defaultCutShape(opt.shapeType || 'circle');
+  $('#cutNote').hidden = !rc || !!opt.legacy;
+  $('#cutTitle').textContent = rc ? '再剪' : '剪下';
+  $('#btnCutSticker').textContent = rc ? '改好了' : '做成貼圖';
   const cells = $('#cutCells');
   cells.hidden = !(state.mode === 'four' && !cut.src);
   if (!cells.hidden) {
@@ -2394,7 +2420,7 @@ function openCut(opt = {}) {
   }
   const pasteOk = state.mode === 'single' && !cut.src;
   $('#btnCutPaste').hidden = !pasteOk;
-  $('#btnCutWhole').hidden = !cut.src;
+  $('#btnCutWhole').hidden = !cut.src || cut.recut;
   $('#btnCutSticker').className = pasteOk ? 'ghost-btn' : 'primary-btn';
   $('#cutTip').textContent = finePointer() ? '沿著要留的地方拖曳畫一圈・滾輪放大檢視' : '用手指沿著要留的地方畫一圈・兩指放大檢視';
   $('#cutDialog').showModal();
@@ -2572,11 +2598,22 @@ function buildCutUI() {
     if (!cc) return;
     commitHistory();
     const img = makeCutSticker(cut.image, cc);
+    const info = { src: cut.image, ctrl: cut.shape && cut.mode === 'shape' ? null : cut.ctrl.map((p) => p.slice()), shape: cut.mode === 'shape' && cut.shape ? { ...cut.shape } : null, mode: cut.mode, margin: cut.margin, seed: cut.seed, box: img.cutBox || 1 };
     $('#cutDialog').close();
+    const old = cut.replaceUid != null ? state.stickers.find((s) => s.uid === cut.replaceUid) : null;
+    if (old && cut.recut) {
+      // 再剪：位置、旋轉、翻轉不變；大小跟著新外框（內容的比例不變）
+      const oldBox = old.cut?.box || 1;
+      old.img = img; old.cut = info; old.size = clampSize(old.size * (info.box / oldBox));
+      addMine(img, old.size, info);
+      select(old.uid); requestRender(); commitHistory();
+      toast('已重剪', { label: '復原', run: undo });
+      return;
+    }
     if (cut.replaceUid != null) state.stickers = state.stickers.filter((s) => s.uid !== cut.replaceUid);
     if (cut.src) state.mine = state.mine.filter((m) => m.img !== cut.src); // 剪好的取代方形原圖
-    addMine(img, 0.4);
-    addSticker({ kind: 'img', img, size: 0.4 });
+    addMine(img, 0.4, info);
+    addSticker({ kind: 'img', img, size: 0.4, cut: info });
     toast('剪好了；「貼圖 → 我的」裡也找得到');
   });
   window.addEventListener('resize', () => { if ($('#cutDialog').open) { fitCutCanvas(); drawCut(); } });
@@ -2950,7 +2987,7 @@ function snapshot() {
   const f = state.frame, single = state.mode === 'single';
   const all = {
     preset: state.preset, adj: state.adj, doodle: state.doodle, date: state.date, glow: state.glow,
-    stickers: state.stickers.map((st) => (st.img ? { ...st, img: ref(st.img) } : st)),
+    stickers: state.stickers.map((st) => (st.img || st.cut?.src ? { ...st, img: st.img ? ref(st.img) : st.img, cut: st.cut?.src ? { ...st.cut, src: ref(st.cut.src) } : st.cut } : st)),
     frame: { id: f.id, color: f.color, slideColor: f.slideColor, archColor: f.archColor, crop: f.crop, ratio: f.ratio, paper: f.paper, cut: f.cut || null },
     rotation: state.rotation, photoDate: state.photoDate,
     four: { layout: state.four.layout, paper: state.four.paper, xf: state.four.photos.map((x) => x?.t || null), film: state.four.photos.map((x) => x?.film || null) },
@@ -3027,7 +3064,11 @@ function applySnapshot(snap, keys) {
   if (has('doodle')) state.doodle = get('doodle');
   if (has('date')) state.date = get('date');
   if (has('glow')) state.glow = get('glow');
-  if (has('stickers')) state.stickers = get('stickers').map((st) => (typeof st.img === 'number' ? { ...st, img: snap.imgs[st.img] } : st));
+  if (has('stickers')) state.stickers = get('stickers').map((st) => {
+    const o = typeof st.img === 'number' ? { ...st, img: snap.imgs[st.img] } : st;
+    if (typeof o.cut?.src === 'number') o.cut = { ...o.cut, src: snap.imgs[o.cut.src] };
+    return o;
+  });
   if (has('frame')) { Object.assign(state.frame, get('frame')); state.frame.crop = normXf(state.frame.crop); }
   if (snap.mode === 'four') {
     if (keys.includes('photos')) { state.four.photos = snap.photos.slice(); state.four.ver++; refreshFourSlots(); }

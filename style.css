@@ -2086,3 +2086,8 @@ details.cute-group summary { color: var(--ink-2); }
 .tape-go .hint:empty { display: none; }
 .tool .tool-name, .rail button > span { translate: 0 calc(-1 * var(--dy, 0px)); }
 @media (min-width: 900px) { .tool[data-tool="tape"] { margin-left: 8px; } }
+
+/* =========================================================
+   第十三版：再剪、形狀裁切、自動去背、膠帶寬度與樣式刷、色紙
+   ========================================================= */
+.cut-note { margin: 0; padding: 0 16px 6px; font: 500 12.5px/1.4 var(--round); color: rgba(244, 238, 223, .82); text-align: center; }
