@@ -169,7 +169,7 @@ add('c13_checksit', '格子貓坐著', LIL, sitSide({ pat: 'check', look: 0.05 }
 
 add('c13_front', '正面坐好的貓', LIL, sitFront({}));
 add('c13_frontclose', '瞇眼坐著的貓', PNK, sitFront({ eyes: 'closed', tilt: -8, tail: 'left', pat: 'plaid', ear: [0.8, 1] }));
-add('c13_kitten', '小小貓', MUS, (() => {
+add('c13_kitten', '小小貓', SAGE, (() => {
   const c = new Cat();
   c.tail([[8, 24], [16, 26], [18, 18]], 4, 2.4);
   c.body([[-7, 4], [7, 4], [10, 16], [11, 27], [-11, 27], [-10, 15]]);
@@ -467,7 +467,7 @@ export function drawCatCrayonDef(ctx, def, color, strokeScale = 1, seed = 1) {
   ctx.strokeStyle = INK; ctx.globalAlpha = ga * 0.55; ctx.lineWidth = U * 0.008 * strokeScale;
   G.marks.forEach((M) => ctx.stroke(pathOf(wob(M, U * 0.004, nz, false), false)));
   // ② 外框：分段、斷口、頭尾超出、局部重描
-  const lw = Math.max(0.5, U * 0.0105 * strokeScale);
+  const lw = Math.max(0.4, U * 0.0074 * strokeScale); // 細細的鉛筆線
   ctx.strokeStyle = crayonStyle(ctx, INK, U * 0.004);
   const piece = (P, a, b, alpha, shift = 0) => {
     const Q = P.slice(a, b + 1);
@@ -487,7 +487,7 @@ export function drawCatCrayonDef(ctx, def, color, strokeScale = 1, seed = 1) {
       // 斷口：每一筆的尾巴有時候短一點（留 1–2.5% 的縫）
       const gap = r() < 0.4 ? Math.max(1, Math.round(N * 0.04)) : 0;
       const a = cuts[i], b = Math.max(a + 1, cuts[i + 1] - gap);
-      piece(P, a, b, 0.68);
+      piece(P, a, b, 0.55);
       if (r() < 0.3) { const m = Math.floor((b - a) * (0.2 + r() * 0.3)); piece(P, a + m, b - Math.floor(m * 0.5), 0.4, U * 0.007); } // 局部描兩次
     }
   });

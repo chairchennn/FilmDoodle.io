@@ -163,15 +163,13 @@ function render(pts, w, h, o, k) {
       t.fillStyle = g; t.fillRect(0, y, CW, sp);
     }
   } else if (mat === 'print') { // 版畫色紙：印壓不均的拖痕＋偶爾漏印（露出紙色）
-    t.lineCap = 'round';
-    for (let i = 0; i < (CW * CH) / (unitPx * unitPx) * 60; i++) {
-      const x = r() * CW, y = r() * CH, L = u * (20 + r() * 60);
-      t.strokeStyle = r() < 0.5 ? 'rgba(255,250,235,.06)' : 'rgba(30,20,10,.05)'; t.lineWidth = u * (3 + r() * 8);
-      t.beginPath(); t.moveTo(x, y); t.lineTo(x + L * 0.94, y - L * 0.34); t.stroke();
+    // 印壓不均：幾片很淡的大塊亮暗（±4% 左右），不加白點
+    for (let i = 0; i < 3 + (CW * CH) / (unitPx * unitPx) * 30; i++) {
+      const x = r() * CW, y = r() * CH, R = u * (40 + r() * 90), lt = r() < 0.5, g2 = t.createRadialGradient(x, y, 0, x, y, R);
+      g2.addColorStop(0, lt ? 'rgba(255,250,235,.09)' : 'rgba(30,20,10,.08)'); g2.addColorStop(1, lt ? 'rgba(255,250,235,0)' : 'rgba(30,20,10,0)');
+      t.fillStyle = g2; t.fillRect(x - R, y - R, R * 2, R * 2);
     }
-    t.fillStyle = '#F4EEDF';
-    for (let i = 0; i < (CW * CH) / (u * u * 260); i++) { t.globalAlpha = 0.4 + r() * 0.5; const s2 = u * (0.8 + r() * 1.8); t.fillRect(r() * CW, r() * CH, s2 * (1 + r()), s2); }
-    t.globalAlpha = 1;
+    overlay(t, 'grain', CW, CH, ts, 0.6);
   }
   // 2. 邊：剪刀邊約 40% 露出白色紙芯；手撕邊一圈白色纖維毛邊
   const core = mat === 'kraft' || mat === 'corrugated' ? '#e9dcc4' : mat === 'print' ? '#F4EEDF' : '#fffdf6';
@@ -222,12 +220,13 @@ function render(pts, w, h, o, k) {
   // 4. 合成：投影（往下 1–2px、blur 3–4px）；翹起的角投影加長
   const out = newCanvas(CW, CH), g = out.getContext('2d');
   const sa = mat === 'tracing' ? 0.09 : 0.18 + (((o.seed | 0) % 5 + 5) % 5) * 0.014;
-  if (lift) {
-    g.save(); g.filter = 'none';
-    const sx = lift.x - lift.ux * lift.d * 0.3 + u * 2, sy = lift.y - lift.uy * lift.d * 0.3 + u * 4, rad = min(lift.d * 0.8, u * 18);
-    const rg = g.createRadialGradient(sx, sy, 0, sx, sy, rad);
-    rg.addColorStop(0, 'rgba(40,30,20,.2)'); rg.addColorStop(1, 'rgba(40,30,20,0)');
-    g.fillStyle = rg; g.fillRect(0, 0, CW, CH); g.restore();
+  if (lift) { // 翹起的角：只在那個角附近多一道貼著紙邊的細投影（往下、往外一點），不會在紙外面留一團灰
+    g.save();
+    g.beginPath(); g.arc(lift.x, lift.y, lift.d * 1.05, 0, PI * 2); g.clip();
+    g.shadowColor = `rgba(40,30,20,${mat === 'tracing' ? 0.1 : 0.2})`; g.shadowBlur = max(1, u * 1.6);
+    g.shadowOffsetX = lift.ux * u * 1.8; g.shadowOffsetY = max(1, u * 2.2 + lift.uy * u * 1.5);
+    g.globalAlpha = mat === 'tracing' ? 0.6 : 1; g.drawImage(P, 0, 0);
+    g.restore();
   }
   g.shadowColor = `rgba(40,30,20,${sa.toFixed(3)})`; g.shadowBlur = max(1.5, u * 3.5); g.shadowOffsetY = max(0.8, u * 1.5); g.shadowOffsetX = u * 0.3;
   g.globalAlpha = mat === 'tracing' ? 0.6 : 1; // 描圖紙：半透明霧白

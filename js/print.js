@@ -296,17 +296,19 @@ export function drawCrossStitch(ctx, W, H, o) {
 // 光暈：外層很淡、內層貼著點，點本身邊緣清楚（只用 shadowBlur，iPhone 也支援；不用 ctx.filter）。
 // 把一枝點描植物的點撒到 lx 上（toXY：圖案座標 → 畫布像素；dot：點的大小，像素）
 function stippleDots(lx, def, toXY, dot, r, white = '#ffffff', yellow = '#E4EC5A') {
-  const put = (X, Y, d, col, a, cross = r() < 0.2) => {
+  const put = (X, Y, d, col, a, cross = r() < 0.12) => {
     lx.fillStyle = col;
     lx.globalAlpha = a;
     if (cross) { // 小十字
-      lx.fillRect(X - d * 0.75, Y - d * 0.18, d * 1.5, d * 0.36);
-      lx.fillRect(X - d * 0.18, Y - d * 0.75, d * 0.36, d * 1.5);
+      lx.fillRect(X - d * 0.8, Y - d * 0.2, d * 1.6, d * 0.4);
+      lx.fillRect(X - d * 0.2, Y - d * 0.8, d * 0.4, d * 1.6);
     } else lx.fillRect(X - d / 2, Y - d / 2, d, d);
   };
-  // 沿一條折線（像素座標）放一列點；colorAt(X, Y) 決定黃或白
-  const row = (pts, colorAt, ends = true) => {
-    let acc = 0, k = 0, step = dot * (1.3 + r() * 0.3);
+  // 沿一條折線（像素座標）放點：莖和葉是兩列錯開的點（rows = 2），花瓣點線一列；colorAt(X, Y, t) 決定黃或白
+  const row = (pts, colorAt, { rows = 2, ends = true, tips = false } = {}) => {
+    let tot = 0;
+    for (let n = 1; n < pts.length; n++) tot += Math.hypot(pts[n][0] - pts[n - 1][0], pts[n][1] - pts[n - 1][1]);
+    let acc = 0, s0 = 0, k = 0, step = dot * (1.1 + r() * 0.1);
     for (let n = 1; n < pts.length; n++) {
       const [x0, y0] = pts[n - 1], [x1, y1] = pts[n], len = Math.hypot(x1 - x0, y1 - y0);
       if (!len) continue;
@@ -314,15 +316,17 @@ function stippleDots(lx, def, toXY, dot, r, white = '#ffffff', yellow = '#E4EC5A
       acc += len;
       while (acc > step) {
         acc -= step;
-        const t = 1 - acc / len, X = x0 + (x1 - x0) * t, Y = y0 + (y1 - y0) * t, j = (r() - 0.5) * 2 * dot * 0.35;
-        const d = dot * (0.8 + r() * 0.35), col = colorAt(X, Y);
-        put(X + nx * j, Y + ny * j, d, col, 0.85 + r() * 0.15);
-        if (++k % 3 === 0 && r() < 0.8) { const s2 = r() < 0.5 ? -1 : 1; put(X + nx * (j + s2 * dot * 1.25), Y + ny * (j + s2 * dot * 1.25), d * 0.85, col, 0.75 + r() * 0.2); } // 約每 3 顆疊一顆
-        step = dot * (1.3 + r() * 0.3);
+        const t = 1 - acc / len, X = x0 + (x1 - x0) * t, Y = y0 + (y1 - y0) * t, u = (s0 + len * t) / (tot || 1);
+        const off = rows === 2 ? (k++ % 2 ? 0.55 : -0.55) * dot : 0, j = (r() - 0.5) * dot * 0.5;
+        const d = dot * (0.8 + r() * 0.35), col = colorAt(X, Y, u);
+        put(X + nx * (off + j), Y + ny * (off + j), d, col, 0.85 + r() * 0.15);
+        // 花瓣的尾端：點散開
+        if (tips && u > 0.8 && r() < 0.5) { const a2 = r() * Math.PI * 2, rr = dot * (1.5 + r() * 2.5); put(X + Math.cos(a2) * rr, Y + Math.sin(a2) * rr, d * 0.8, white, 0.6 + r() * 0.4, false); }
+        step = dot * (1.1 + r() * 0.1);
       }
+      s0 += len;
     }
-    // 線的尾巴偶爾收一個「+」
-    if (ends && pts.length > 1 && r() < 0.35) { const [X, Y] = pts[pts.length - 1]; put(X, Y, dot * 2.2, colorAt(X, Y), 0.95, true); }
+    if (ends && pts.length > 1 && r() < 0.3) { const [X, Y] = pts[pts.length - 1]; put(X, Y, dot * 2.2, colorAt(X, Y, 1), 0.95, true); }
   };
   // 花頭：accent 的子路徑依位置分群，每一群一朵（花心＝群的中心）
   const heads = [];
@@ -343,17 +347,21 @@ function stippleDots(lx, def, toXY, dot, r, white = '#ffffff', yellow = '#E4EC5A
     }
   });
   const hp = heads.map((h) => { const [X, Y] = toXY(h.cx, h.cy), [X2, Y2] = toXY(h.cx + h.R, h.cy); return { X, Y, R: Math.hypot(X2 - X, Y2 - Y) }; });
-  const colorOf = (X, Y) => { for (const h of hp) if (Math.hypot(X - h.X, Y - h.Y) < h.R * 0.4) return yellow; return white; };
+  // 花頭內側 45% 大部分是檸檬黃（約佔花頭點數的 1/3），外側白
+  const colorOf = (X, Y) => { for (const h of hp) { const q = Math.hypot(X - h.X, Y - h.Y) / h.R; if (q < 0.45) return r() < 0.8 ? yellow : white; } return white; };
   def.parts.forEach((p) => {
-    for (const sp of flattenPath(p.d, 1)) row(sp.pts.map(([x, y]) => toXY(x, y)), p.accent === 'tint' ? () => (r() < 0.35 ? yellow : white) : p.accent ? colorOf : () => white, !p.accent);
+    for (const sp of flattenPath(p.d, 1)) row(sp.pts.map(([x, y]) => toXY(x, y)), p.accent === 'tint' ? () => (r() < 0.35 ? yellow : white) : p.accent ? colorOf : () => white, { rows: p.accent ? 1 : 2, ends: !p.accent });
   });
-  // 從花心放射的點線（花瓣）
+  // 從花心放射的點線（花瓣）12–20 條，尾端散開
   hp.forEach((h) => {
-    const k = Math.round(Math.max(8, Math.min(16, h.R / (dot * 2.2)))), a0 = r() * Math.PI * 2;
+    const k = Math.round(Math.max(12, Math.min(20, h.R / (dot * 2)))), a0 = r() * Math.PI * 2;
     for (let i = 0; i < k; i++) {
-      const a = a0 + (i / k) * Math.PI * 2 + (r() - 0.5) * 0.2, L = h.R * (0.55 + r() * 0.4), bend = (r() - 0.5) * 0.5;
-      const pts = Array.from({ length: 7 }, (_, j) => { const t = (j / 6) * L, aa = a + bend * (j / 6); return [h.X + Math.cos(aa) * (t + dot), h.Y + Math.sin(aa) * (t + dot)]; });
-      row(pts, colorOf, false);
+      const a = a0 + (i / k) * Math.PI * 2 + (r() - 0.5) * 0.2, L = h.R * (0.6 + r() * 0.45), bend = (r() - 0.5) * 0.6;
+      const pts = Array.from({ length: 8 }, (_, j) => { const t = (j / 7) * L, aa = a + bend * (j / 7); return [h.X + Math.cos(aa) * (t + dot), h.Y + Math.sin(aa) * (t + dot)]; });
+      row(pts, colorOf, { rows: 1, ends: false, tips: true });
+      // 花瓣內側再補一小段黃點（花心那一圈的黃比較多，約佔花頭點數 1/3）
+      const L2 = h.R * 0.45;
+      row(Array.from({ length: 4 }, (_, j) => { const t = (j / 3) * L2; return [h.X + Math.cos(a + 0.12) * (t + dot * 1.5), h.Y + Math.sin(a + 0.12) * (t + dot * 1.5)]; }), () => (r() < 0.85 ? yellow : white), { rows: 1, ends: false });
     }
   });
 }
@@ -370,7 +378,7 @@ function glowBlit(ctx, src, sx, sy, sw, sh, dx, dy, dot) {
 }
 export function drawStipple(ctx, W, H, o) {
   const S = Math.min(W, H), r = rng(o.seed || 1);
-  const dot = S * (o.dot || 0.008);
+  const dot = S * (o.dot || 0.0048);
   const L = document.createElement('canvas');
   L.width = W; L.height = H;
   const lx = L.getContext('2d');
@@ -488,7 +496,7 @@ export function drawStippleDef(ctx, def, color, strokeScale = 1, seed = 1) {
   const { g, m, x0, y0, k } = P;
   g.setTransform(1, 0, 0, 1, 0, 0);
   const toXY = (x, y) => [m.a * x + m.c * y + m.e - x0, m.b * x + m.d * y + m.f - y0];
-  const dot = Math.max(1.2, 1.15 * k);
+  const dot = Math.max(1, 0.68 * k);
   stippleDots(g, def, toXY, dot, rng(seed * 3 + 1), color, mixHex('#E4EC5A', color, 0.15));
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);

@@ -1133,6 +1133,8 @@ export const PACKS_V9 = {
     name: '蠟筆貓咪', glow: 0, noGlow: true, maxRot: 0.12, areaSize: true, inside: true,
     sizes: { small: [0.16, 0.19], medium: [0.19, 0.23], large: [0.23, 0.28] },
     colors: ['#CB8875', '#D9B04A', '#A6B58A', '#A99BC5', '#6F8FC4', '#E7A3B3', '#8B5B3F', '#65645D', '#B4C85A'], recolor: 0.75, contrast: true,
+    // 侵權審查：姿勢＋顏色不要撞到參考圖 22（正面坐的貓不用黃色、散步的貓不用粉紅）
+    avoid: { c13_kitten: ['#D9B04A'], c13_front: ['#D9B04A'], c13_frontclose: ['#D9B04A'], c13_walk: ['#E7A3B3'], c13_lookback: ['#E7A3B3'] },
     anchors: Object.fromEntries(['c13_walk', 'c13_sniff', 'c13_trot', 'c13_arch', 'c13_stripewalk', 'c13_lookback', 'c13_pounce', 'c13_peek'].map((id) => [id, 'bottom'])),
     small: { ...each(['c13_kitten', 'c13_loaf', 'c13_curl', 'c13_peek', 'c13_it_yarn', 'c13_it_paws', 'c13_lie', 'c13_box']), ...each(['c13_it_box', 'c13_it_basket', 'c13_it_cushion', 'c13_it_bowl'], 0.4) },
     medium: each(['c13_walk', 'c13_sniff', 'c13_trot', 'c13_arch', 'c13_stripewalk', 'c13_lookback', 'c13_sitside', 'c13_sittail', 'c13_lick', 'c13_checksit',

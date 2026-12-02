@@ -271,7 +271,13 @@ function colorFor(r, def, pack) {
   const fixed = pack.fixed?.[def.id];
   if (fixed) return fixed[Math.floor(r() * fixed.length)];
   if (!pack.colors || !isRecolorable(def)) return def.color;
-  return r() < (pack.recolor ?? 0.4) ? pack.colors[Math.floor(r() * pack.colors.length)] : def.color;
+  const cols = colorsFor(pack, def.id);
+  return r() < (pack.recolor ?? 0.4) ? cols[Math.floor(r() * cols.length)] : def.color;
+}
+// 第十三版：pack.avoid[id]＝這個圖案不能用的顏色（姿勢＋顏色不要撞到參考圖）
+function colorsFor(pack, id) {
+  const no = pack.avoid?.[id];
+  return no ? pack.colors.filter((c) => !no.includes(c)) : pack.colors;
 }
 
 // 第十三版：跟背景亮度差夠大的顏色裡隨機一個（差距至少是最大差距的 60%，至少留 3 個候選，顏色才不會都一樣）
@@ -317,6 +323,7 @@ export function generateDoodles(o, aspect, avoidBox = null, lumAt = null) {
   let slotRand = r;
   const tryPlace = (size, region, rand = slotRand, tol = 0, tries = 160) => {
     const rad = (size / 2) * 0.82, rad1 = rad; // 間距不影響排的位置（之後再鬆開／收緊）
+    const hw = (size * box[0]) / 2 * 0.92, hh = (size * box[1]) / 2 * 0.92;
     const [mx, my] = marg(size);
     let best = null, bestGap = -Infinity;
     for (let k = 0; k < Math.min(tries, 90); k++) {
@@ -326,14 +333,16 @@ export function generateDoodles(o, aspect, avoidBox = null, lumAt = null) {
       if (wantHalf && (wantHalf === 'top' ? y > 0.5 : y < 0.5)) continue;
       const X = x * sx, Y = y * sy;
       if (hitsAvoid(X, Y, size * 0.7)) continue;
-      let gap = Infinity, gap1 = Infinity;
-      for (const q of placed) { const d = Math.hypot(q.X - X, q.Y - Y); gap = Math.min(gap, d - q.rad - rad); gap1 = Math.min(gap1, d - q.rad1 - rad1); }
+      // 第十三版：用圖實際的寬高（方框）算距離，扁長的圖（貓）角落也不會互相壓到
+      let gap = Infinity;
+      for (const q of placed) gap = Math.min(gap, Math.max(Math.abs(q.X - X) - q.hw - hw, Math.abs(q.Y - Y) - q.hh - hh));
+      const gap1 = gap;
       if (gap < -tol * rad) continue;
       // 排名用「間距 1」的距離：間距改變時挑到的位置大多一樣
       if (gap1 > bestGap) { bestGap = gap1; best = { x, y, X, Y }; }
     }
     if (!best) return null;
-    const spot = { X: best.X, Y: best.Y, rad, rad1, arad: size * 0.7 };
+    const spot = { X: best.X, Y: best.Y, rad, rad1, hw, hh, arad: size * 0.7 };
     placed.push(spot);
     return { x: best.x, y: best.y, spot };
   };
@@ -391,7 +400,7 @@ export function generateDoodles(o, aspect, avoidBox = null, lumAt = null) {
       const loose = def.cat === 'flora' || vh / vw < 0.7;
       const rotMax = pack.maxRot ?? (loose ? 0.55 : 0.275);
       let color = colorFor(r, def, pack);
-      if (pack.contrast && pack.colors && lumAt && isRecolorable(def) && !pack.keepColor?.includes(id)) color = contrastColor(pack.colors, lumAt(pos.x, pos.y), r);
+      if (pack.contrast && pack.colors && lumAt && isRecolorable(def) && !pack.keepColor?.includes(id)) color = contrastColor(colorsFor(pack, id), lumAt(pos.x, pos.y), r);
       slots.push({ spot: pos.spot, size, anchor, vh, vw,
         item: {
           kind: 'svg', id, color, x: pos.x, y: pos.y, size, seed: 1 + Math.floor(r() * 99999),

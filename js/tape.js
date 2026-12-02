@@ -301,8 +301,8 @@ function wobBand(t, vertical, pos, wd, a0, a1, r, amp) {
 // 再用膠帶實際高 H 的絕對上下限夾住（美術總監 v13 規格），輸出時至少 3px。
 const PAT_SIZE = {
   dots: [0.33, 0.15, 0.7], dots_s: [0.075, 0.06, 0.2], pindot: [0.07, 0.06, 0.2], speckle: [0.036, 0.02, 0.1],
-  gingham: [0.25, 0.1, 0.5], finecheck: [0.085, 0.06, 0.5], checker: [0.2, 0.1, 0.5], crayonchk: [0.24, 0.1, 0.5], grid: [0.155, 0.1, 0.5],
-  stitchcheck: [0.25, 0.1, 0.5], diamond: [0.34, 0.1, 0.5], crosshatch: [0.075, 0.05, 0.3], argyle: [0.25, 0.15, 0.8],
+  gingham: [0.25, 0.1, 0.5, 6], finecheck: [0.085, 0.06, 0.5, 6], checker: [0.2, 0.1, 0.5], crayonchk: [0.24, 0.1, 0.5], grid: [0.155, 0.1, 0.5],
+  stitchcheck: [0.25, 0.1, 0.5, 6], diamond: [0.34, 0.1, 0.5], crosshatch: [0.075, 0.05, 0.3], argyle: [0.25, 0.15, 0.8],
   stripes: [0.26, 0.15, 0.8], vstripe: [0.3, 0.15, 0.8], wave: [0.3, 0.15, 0.8], dstripe: [0.4, 0.15, 0.8], diag: [0.12, 0.08, 0.5], rainbow: [0.3, 0.15, 0.8],
   plaid: [0.44, 0.5, 1.6], madras: [0.5, 0.5, 1.6],
   hearts: [0.2, 0.12, 0.8], heartline: [0.6, 0.4, 1.2], berry: [0.3, 0.25, 0.8], stars: [0.15, 0.1, 0.6], flowers: [0.13, 0.08, 0.6],
@@ -311,7 +311,7 @@ const PAT_SIZE = {
 export function patUnit(kind, u, H, k = 4) {
   const d = PAT_SIZE[kind];
   if (!d) return H;
-  const f = max(clamp(d[0] * u, d[1] * H, d[2] * H), 3 / k);
+  const f = max(clamp(d[0] * u, d[1] * H, d[2] * H), (d[3] || 3) / k); // 第 4 個數：最小像素（千鳥格一個循環是兩格，至少 6px → 一格 3px）
   return f / d[0];
 }
 // hRef：夾花紋大小用的「膠帶高」（色紙整張鋪花紋時，範圍比膠帶高很多，要另外給）
@@ -601,20 +601,22 @@ function drawPattern(t, kind, x0, y0, W, H, u, cols, r, k = 4, wavy = 1, hRef = 
       }
       break;
     }
-    case 'pencil': { // 色鉛筆平塗（圖 14）：一筆筆同方向的斜筆觸，筆觸之間露出紙色
-      const sp = max(hRef * 0.034, 2.4 / k), dx = H * 0.55;
-      for (let pass = 0; pass < 2; pass++) {
-        t.globalAlpha = pass ? 0.4 : 0.8; t.lineWidth = max(sp * (pass ? 0.55 : 0.72), 0.8 / k); t.beginPath();
-        for (let x = x0 - dx + pass * sp * 0.5; x < x1 + sp; x += sp * (0.8 + r() * 0.5) * (pass ? 1.6 : 1)) {
-          let s0 = 0;
-          while (s0 < 1) { // 一條斜線分成幾筆
-            const s1 = min(1, s0 + 0.35 + r() * 0.6), j = (r() - 0.5) * sp * 0.6;
-            t.moveTo(x + dx * s0 + j, y1 - H * s0); t.lineTo(x + dx * s1 + j, y1 - H * s1);
-            s0 = s1 + r() * 0.06;
-          }
+    case 'pencil': { // 色鉛筆平塗（圖 14）：一小塊一小塊來回塗（每塊 8–15 筆、方向 ±10°），塊與塊交錯疊，紙紋留下白色小點
+      const pw = hRef * 0.3, ph = hRef * 0.22, lw2 = max(hRef * 0.024, 1 / k), base0 = -0.85;
+      t.lineJoin = 'round'; t.lineCap = 'round'; t.lineWidth = lw2;
+      for (let j = 0, y = y0 - ph * 0.5; y < y1 + ph; y += ph * 0.62, j++) for (let x = x0 - pw * 0.5 + (j % 2) * pw * 0.45; x < x1 + pw; x += pw * 0.72) {
+        const a = base0 + (r() - 0.5) * 0.35, ca = cos(a), sa = sin(a), n = 8 + floor(r() * 8), L = pw * (0.55 + r() * 0.3);
+        const cx = x + (r() - 0.5) * pw * 0.2, cy = y + (r() - 0.5) * ph * 0.2;
+        t.globalAlpha = 0.42 + r() * 0.2; t.beginPath();
+        for (let i = 0; i <= n; i++) { // 來回：一筆往前、一筆往回，慢慢往旁邊移
+          const d = (i / n - 0.5) * ph * 1.1, e = (i % 2 ? 1 : -1) * (L / 2) * (0.85 + r() * 0.15);
+          const px = cx + ca * e - sa * d, py = cy + sa * e + ca * d;
+          i ? t.lineTo(px, py) : t.moveTo(px, py);
         }
         t.stroke();
       }
+      t.globalAlpha = 1; t.fillStyle = base; // 紙紋：塗不到的白色小點
+      for (let i = 0; i < (W * H) / (hRef * hRef) * 700; i++) { t.globalAlpha = 0.35 + r() * 0.5; const s2 = max(hRef * (0.006 + r() * 0.008), 0.6 / k); t.fillRect(x0 + r() * W, y0 + r() * H, s2 * (1 + r()), s2); }
       t.globalAlpha = 1;
       break;
     }
@@ -625,7 +627,11 @@ function drawPattern(t, kind, x0, y0, W, H, u, cols, r, k = 4, wavy = 1, hRef = 
         for (let a = 0; a < 12; a++) { const rr = R * (0.75 + r() * 0.45); pts.push([cx + rr * cos((a * PI) / 6), cy + rr * sin((a * PI) / 6) * 0.8]); }
         t.beginPath(); pts.forEach(([x, y], q) => { const nx2 = pts[(q + 1) % 12]; const mx = (x + nx2[0]) / 2, my = (y + nx2[1]) / 2; q ? t.quadraticCurveTo(x, y, mx, my) : t.moveTo(mx, my); }); t.closePath();
         t.globalAlpha = 0.28; t.fill();
-        t.globalAlpha = 0.45; t.lineWidth = max(LW * 0.9, 1 / k); t.stroke(); // 邊緣積色
+        t.strokeStyle = mix(ink, '#000', 0.15); t.globalAlpha = 0.5; t.lineWidth = max(LW * 0.9, 1 / k); t.stroke(); // 邊緣積色（深 15%）
+        t.globalAlpha = 0.18; t.lineWidth = max(LW * 2.2, 1.5 / k); t.stroke(); t.strokeStyle = ink;
+        t.fillStyle = mix(ink, '#000', 0.2); // 顆粒：顏料沉在紙紋裡的小點
+        for (let g = 0; g < 26; g++) { const aa = r() * 2 * PI, rr = R * sqrt(r()) * 0.9; t.globalAlpha = 0.15 + r() * 0.2; t.fillRect(cx + rr * cos(aa), cy + rr * sin(aa) * 0.8, max(u * 0.01, 0.7 / k), max(u * 0.01, 0.7 / k)); }
+        t.fillStyle = ink;
       }
       t.globalAlpha = 1;
       break;
@@ -640,6 +646,12 @@ function drawPattern(t, kind, x0, y0, W, H, u, cols, r, k = 4, wavy = 1, hRef = 
         t.beginPath(); t.moveTo(0, L2 * 0.5); t.quadraticCurveTo(L2 * 0.42, 0, 0, -L2 * 0.5); t.quadraticCurveTo(-L2 * 0.42, 0, 0, L2 * 0.5); t.fill();
         t.strokeStyle = ink; t.lineWidth = max(L2 * 0.05, 0.8 / k); t.beginPath(); t.moveTo(0, L2 * 0.42); t.lineTo(0, -L2 * 0.36); t.stroke();
         t.restore();
+      }
+      // 印壓不均：大片 ±8% 的亮暗雲，再加細顆粒與毛邊感
+      for (let i = 0; i < max(3, A * 2); i++) {
+        const cx = x0 + r() * W, cy = y0 + r() * H, R = u * (0.3 + r() * 0.5), g = t.createRadialGradient(cx, cy, 0, cx, cy, R), lt = r() < 0.5;
+        g.addColorStop(0, lt ? 'rgba(255,252,240,.16)' : 'rgba(30,25,10,.14)'); g.addColorStop(1, lt ? 'rgba(255,252,240,0)' : 'rgba(30,25,10,0)');
+        t.globalAlpha = 1; t.fillStyle = g; t.fillRect(cx - R, cy - R, R * 2, R * 2);
       }
       for (let i = 0; i < A * 260; i++) { t.globalAlpha = 0.25 + r() * 0.4; t.fillStyle = r() < 0.6 ? base : ink; t.fillRect(x0 + r() * W, y0 + r() * H, u * 0.012, u * 0.012); }
       t.globalAlpha = 1;
@@ -703,7 +715,7 @@ function buildGeom(shape, lw, lh, mat, r, lace, thumb = false) {
       for (const sd of [-1, 1]) for (let j = 0; j < 4; j++) {
         const fromTop = j % 2 === 0, sy = fromTop ? -Y + dT * 0.8 : Y - dB * 0.8;
         const sx = px + sd * lh * (0.05 + r() * 0.08), L = lh * (0.3 + r() * 0.3), ang = (fromTop ? 1 : -1) * (PI / 2 - sd * (0.5 + r() * 0.6));
-        C(sx, sy, sx + cos(ang) * L, sy + sin(ang) * L, (j % 2 ? -1 : 1) * (0.022 + r() * 0.012), 0.02 + r() * 0.02, 0.05 + r() * 0.04, 1, 0.8, true);
+        C(sx, sy, sx + cos(ang) * L, sy + sin(ang) * L, (j % 2 ? -1 : 1) * (0.03 + r() * 0.014), 0.02 + r() * 0.02, 0.05 + r() * 0.04, 1, 0.8, true);
       }
       randCrease(1, 0.02);
       rough = 1.4;
@@ -713,7 +725,7 @@ function buildGeom(shape, lw, lh, mat, r, lace, thumb = false) {
       const p1 = r() * 6, p2 = r() * 6;
       waveT = (x) => lh * 0.035 * sin((x / lw) * 2 * PI * 1.4 + p1);
       waveB = (x) => lh * 0.03 * sin((x / lw) * 2 * PI * 1.7 + p2);
-      randCrease(Math.round(6 + (lw / lh) * 2), 0.035, 1.2, true);
+      randCrease(Math.round(6 + (lw / lh) * 2), 0.046, 1.2, true);
       C(-lw * 0.1, -Y * 1.1, lw * 0.15, Y * 1.1, 0.06, 0.04, 0.12, 1, 0.4, true);
       rough = 2;
       break;
@@ -831,9 +843,11 @@ function customGeom(shape, lw, lh, mat, r, cr, endType0) {
     V = Array.from({ length: 56 }, (_, i) => { const a = (i / 56) * 2 * PI; return [(16 * sin(a) ** 3) / 17 * X, (-(13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a)) / 17 - 0.12) * Y * 1.12]; });
     E = V.map(() => 'cut');
   } else { // shard（全撕）、chip（小碎塊，剪的）
-    const n = shape === 'chip' ? 3 + floor(r() * 2) : 3 + floor(r() * 4), as = Array.from({ length: n }, (_, i) => ((i + 0.2 + r() * 0.6) / n) * 2 * PI).sort((a, b) => a - b);
-    V = as.map((a) => { const k = 0.78 + r() * 0.22; return [X * k * cos(a), Y * k * sin(a)]; });
-    E = V.map(() => (shape === 'chip' ? 'cut' : 'torn'));
+    const kindR = r(), sq = shape === 'chip' && kindR >= 0.3 && kindR < 0.6, tri = shape === 'chip' && kindR < 0.3;
+    const n = tri ? 3 : sq ? 4 : shape === 'chip' ? 5 + floor(r() * 2) : 3 + floor(r() * 4);
+    const as = sq ? [0.25, 0.75, 1.25, 1.75].map((v) => v * PI + (r() - 0.5) * 0.12) : Array.from({ length: n }, (_, i) => ((i + 0.2 + r() * 0.6) / n) * 2 * PI).sort((a, b) => a - b);
+    V = as.map((a) => { const k = sq ? 1 : 0.78 + r() * 0.22; return [X * k * cos(a), Y * k * sin(a)]; });
+    E = V.map(() => (shape === 'chip' ? (sq || tri ? 'cut' : r() < 0.5 ? 'torn' : 'cut') : 'torn')); // 碎紙片：一半的邊是撕的
   }
   const outline = [], ends = [], tornAmp = endType0 === 'fray' ? 0.35 : 1;
   for (let i = 0; i < V.length; i++) {
@@ -1097,7 +1111,7 @@ function renderLayer(L, k) {
   // 1. 花紋畫在攤平的膠帶上，再一欄一欄擠進外形（捏起來的地方花紋跟著擠）
   const P = newCanvas(CW, CH), pt = P.getContext('2d');
   pt.setTransform(k, 0, 0, k, CW / 2, CH / 2);
-  const ue = drawPattern(pt, kind, -lw / 2 - mg, -lh / 2, lw + 2 * mg, lh, L.patU || lh, cols, rng(seed * 11 + 1), k, mat.fab === 'seer' ? 2.2 : 1);
+  const ue = drawPattern(pt, kind, -lw / 2 - mg, -lh / 2, lw + 2 * mg, lh, L.patU || lh, cols, rng(seed * 11 + 1), k, mat.fab === 'seer' ? 2.2 : 1, L.hRef || lh);
   geom.stripe = { x0: -lw / 2 - mg, P: (kind === 'vstripe' ? ue : lh) * 0.3, w: 0.48 }; // 泡泡紗：鼓起的只有白條（和直條紋花紋對齊）
   const warp = geom.creases && (geom.mapTop(0) !== -lh / 2 || geom.mapTop(lw * 0.3) !== -lh / 2 || geom.mapBot(-lw * 0.2) !== lh / 2);
   if (warp) {
@@ -1292,7 +1306,7 @@ function render(o, w, h, k, thumb = false) {
   } else if (shape === 'confetti') { // 一次散出 3–5 小片
     const rr = rng(seed * 5 + 77), n = 3 + floor(rr() * 3);
     for (let i = 0; i < n; i++) {
-      const s2 = h * (0.42 + rr() * 0.16), slot = w / n;
+      const s2 = h * 0.5 * (0.5 + rr() * 0.7), slot = w / n; // 大小 0.5–1.2 倍
       layers.push({ lw: s2 * (0.9 + rr() * 0.35), lh: s2, cx: -w / 2 + slot * (i + 0.5) + (rr() - 0.5) * slot * 0.3, cy: (rr() - 0.5) * (h - s2) * 0.9, rot: (rr() - 0.5) * 1.4, shape: 'chip', kind: p.kind, cols, seed: seed + i * 13 });
     }
   } else if (shape === 'cross') { // 兩條交叉：第二條半透明疊上去，交疊處比較深
@@ -1305,6 +1319,7 @@ function render(o, w, h, k, thumb = false) {
   for (const L of layers) {
     L.matId = MAT[L.matId] ? L.matId : material; L.thumb = thumb;
     L.patU = (o.patU || h) * (L.lh / h); // 花紋基準跟著這一層的高（預設＝層高；有 baseH／patScale 時照它）
+    L.hRef = (o.baseU || h) * (L.lh / h); // 夾上下限用「原本的高」→ 改寬度時花紋實際大小不變
     const mat = MAT[L.matId], R = renderLayer(L, k);
     const lift = shape === 'crumple' || shape === 'pinch' || L.shape === 'twist' ? 1.35 : 1;
     g.save();
@@ -1350,7 +1365,7 @@ export function drawTape(ctx, w, h, a, color, seed, material) {
   const thumb = o.quality === 'full' ? 0 : o.quality === 'thumb' || B <= 360 ? 2 : B <= 600 ? 1 : 0;
   // 花紋大小：以「形狀原本的高」baseH × patScale 為準 → 改寬度（h 變）花紋不跟著放大
   const patScale = clamp(+o.patScale || 1, 0.5, 2), baseH = o.baseH > 0 ? o.baseH : h;
-  o = { ...o, patU: baseH * patScale * (B / w) };
+  o = { ...o, patU: baseH * patScale * (B / w), baseU: baseH * (B / w) };
   const key = [patScale.toFixed(2), (baseH / h).toFixed(3), o.shape, typeof o.pattern === 'object' ? o.pattern?.id : o.pattern, o.color, o.color2, o.material, o.seed, o.pattern2, o.top, o.material2, ratio.toFixed(3), round(B), thumb].join('|');
   const base = key.slice(0, key.lastIndexOf('|', key.lastIndexOf('|') - 1));
   let R = cache.get(key);
