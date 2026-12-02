@@ -1997,8 +1997,9 @@ details.cute-group summary { color: var(--ink-2); }
 
   /* 縮放鈕：只在四格長條出現，右上角 */
   .zoom-bar, .app[data-has-photo="true"] .zoom-bar { display: none; }
-  .app[data-has-photo="true"][data-mode="four"][data-layout="strip"] .zoom-bar { display: flex; top: 8px; right: 8px; left: auto; bottom: auto; opacity: .92; }
-  .app[data-mode="four"][data-layout="strip"] .stage-tools { right: 112px; }
+  /* QA（v12）：橫的縮放列會壓到長條右上角 → 改成直的一條，貼在畫面右下角（和左下「看原圖」對稱） */
+  .app[data-has-photo="true"][data-mode="four"][data-layout="strip"] .zoom-bar { display: flex; flex-direction: column-reverse; top: auto; right: 8px; left: auto; bottom: 8px; opacity: .92; }
+  .app[data-mode="four"][data-layout="strip"] .zoom-bar button { min-width: 44px; padding: 0 4px; font-size: 11.5px; }
   .adjust-tag { top: 6px; }
 }
 
