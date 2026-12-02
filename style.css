@@ -2078,3 +2078,10 @@ details.cute-group summary { color: var(--ink-2); }
   /* 四格：「按住看原圖」不壓在長條右上角，放到畫布左下 */
   .app[data-mode="four"] .stage-tools, .app[data-mode="four"][data-layout="strip"] .stage-tools { top: auto; bottom: 8px; left: 8px; right: auto; }
 }
+
+/* 美術總監 v12：螢光／霓虹貼圖縮圖用深色底；膠帶預覽置中；文具標籤同一條基準線；膠帶和剪刀分開一點 */
+.sticker-grid button.dark, .sticker-grid button.dark:nth-child(n) { background-color: #1d2230; }
+.tape-go canvas { align-self: center; }
+.tape-go .hint:empty { display: none; }
+.tool .tool-name, .rail button > span { translate: 0 calc(-1 * var(--dy, 0px)); }
+@media (min-width: 900px) { .tool[data-tool="tape"] { margin-left: 8px; } }

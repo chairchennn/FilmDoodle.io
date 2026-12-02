@@ -200,8 +200,24 @@ function toast(msg, action) {
     t.append(b);
   }
   t.hidden = false;
+  placeToast(t);
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, action?.ms || (action?.label ? 5000 : 2400));
+}
+// 手機：提示不要蓋住照片上緣——放在照片上方或下方的空白；都放不下就蓋在頂列上（只停一下）
+function placeToast(t) {
+  t.style.top = '';
+  if (!matchMedia('(max-width: 899px)').matches) return;
+  const v = $('#view');
+  if (!v || v.hidden) return;
+  const st = $('#stage').getBoundingClientRect(), vr = v.getBoundingClientRect(), tag = $('#adjustTag');
+  const top0 = tag && !tag.hidden ? tag.getBoundingClientRect().bottom : st.top, th = t.offsetHeight;
+  const topGap = Math.max(0, vr.top) - top0, botGap = st.bottom - Math.min(vr.bottom, st.bottom);
+  let y;
+  if (topGap >= th + 8) y = top0 + (topGap - th) / 2;
+  else if (botGap >= th + 8) y = st.bottom - botGap + (botGap - th) / 2;
+  else y = Math.max(4, st.top - th - 2);
+  t.style.top = `${Math.round(y)}px`;
 }
 // ---- 縮圖分批慢慢畫（第十二版效能）：只畫看得到的，一次一點，不卡住手指
 // lazyPaint(el, fn)：el 進到畫面裡才排隊畫；同一個 el 再呼叫一次會換成新的畫法（舊的不畫）
@@ -273,6 +289,19 @@ function mixHex(a, b, t) {
   const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
   const ch = (s) => Math.round(((pa >> s) & 255) * (1 - t) + ((pb >> s) & 255) * t);
   return '#' + ((1 << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).slice(1);
+}
+// 光暈顏色：底色調亮 40%、稍微更飽和；太暗（亮度 < 0.35）調亮 60%；太灰（飽和度 < 0.3）不發光
+function glowColor(hex) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return null;
+  const v = parseInt(hex.slice(1), 16), r = ((v >> 16) & 255) / 255, g = ((v >> 8) & 255) / 255, b = (v & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  if (s < 0.3) return null;
+  const lit = mixHex(hex, '#ffffff', hexLum(hex) < 0.35 ? 0.6 : 0.4);
+  // 加一點飽和：往自己的最亮色版推 15%
+  const p = parseInt(lit.slice(1), 16), ch = [(p >> 16) & 255, (p >> 8) & 255, p & 255], avg = (ch[0] + ch[1] + ch[2]) / 3;
+  const sat = ch.map((c) => Math.round(Math.min(255, Math.max(0, avg + (c - avg) * 1.15))));
+  return '#' + ((1 << 24) | (sat[0] << 16) | (sat[1] << 8) | sat[2]).toString(16).slice(1);
 }
 function rrect(ctx, x, y, w, h, r) {
   ctx.moveTo(x + r, y);
@@ -360,12 +389,16 @@ function drawTextSticker(ctx, st, w, h, glow) {
   ctx.lineJoin = 'round';
   const ty = st.style === 'hand' ? h * 0.04 : h * 0.03;
   // 光暈：用幾層越來越粗、很淡的描邊疊出來（iPhone 舊版 WebKit 的 shadowBlur／filter 不可靠，第十二版改掉）
-  const setGlow = (col, k) => {
+  const setGlow = (base, k) => {
     if (!glow) return;
+    const col = glowColor(base);
+    if (!col) return; // 灰、太暗的字不發光（不然像髒髒的咖啡色影子）
     const g = typeof glow === 'number' ? Math.max(0.35, Math.min(1, glow)) : 1;
     ctx.save();
     ctx.strokeStyle = col; ctx.lineJoin = 'round';
     for (let i = 12; i >= 1; i--) { ctx.globalAlpha = 0.06 * g; ctx.lineWidth = h * (0.05 + k * i * 0.2); ctx.strokeText(st.text, 0, ty); }
+    // 最裡面一圈亮邊（亮的照片上也看得到）
+    ctx.globalAlpha = 0.7 * g; ctx.strokeStyle = mixHex(col, '#ffffff', 0.35); ctx.lineWidth = h * (0.05 + k * 0.35); ctx.strokeText(st.text, 0, ty);
     ctx.restore();
   };
   const clearGlow = () => {};
@@ -1469,7 +1502,7 @@ function refreshFourSlots() {
     const n = document.createElement('span'); n.className = 'slot-no'; n.textContent = String(i + 1); b.append(n);
     b.addEventListener('click', () => {
       if (!state.four.photos[i]) { pendingSlot = i; slotInput.click(); return; }
-      state.cropCell = i; syncCropUI(); requestRender();
+      state.cropCell = i; syncCropUI(); fitView(); requestRender();
     });
     box.append(b);
   });
@@ -1645,7 +1678,7 @@ for (const w of Object.keys(WINS)) {
     p.style.left = Math.min(Math.max(0, drag.x + e.clientX - drag.sx), ws.clientWidth - 80) + 'px';
     p.style.top = Math.min(Math.max(0, drag.y + e.clientY - drag.sy), winBottom() - p.offsetHeight) + 'px';
   });
-  const end = () => { if (drag) { drag = null; head.classList.remove('dragging'); saveWin(w); } };
+  const end = () => { if (drag) { drag = null; head.classList.remove('dragging'); saveWin(w); placeZoomBar(); } };
   head.addEventListener('pointerup', end);
   head.addEventListener('pointercancel', end);
   new ResizeObserver(() => {
@@ -1653,9 +1686,27 @@ for (const w of Object.keys(WINS)) {
     const B = winBottom();
     if (p.offsetTop + p.offsetHeight > B) p.style.height = Math.max(220, B - p.offsetTop) + 'px';
     saveWin(w);
+    placeZoomBar();
   }).observe(p);
 }
-addEventListener('resize', () => { for (const w of Object.keys(WINS)) if (isOpen(w)) placeWin(w); });
+addEventListener('resize', () => { for (const w of Object.keys(WINS)) if (isOpen(w)) placeWin(w); placeZoomBar(); });
+// 電腦：縮放鈕不能蓋住打開的小視窗或工具列——依序試右上、右下、左上、左下，都不行就放到擋住它的視窗下面
+function placeZoomBar() {
+  const zb = $('#zoomBar');
+  Object.assign(zb.style, { top: '', bottom: '', left: '', right: '' });
+  if (isPhone() || view.hidden) return;
+  const st = $('#stage').getBoundingClientRect(), w = zb.offsetWidth, h = zb.offsetHeight;
+  const avoid = [...Object.keys(WINS).filter(isOpen).map((k) => $(WINS[k].id).getBoundingClientRect()),
+    ...$$('.stationery-dock .rail button, .tool, #stageTools:not([hidden]), #adjustTag:not([hidden])').map((e) => e.getBoundingClientRect())].filter((r) => r.width);
+  const hits = (x, y) => avoid.find((r) => x < r.right + 6 && x + w > r.left - 6 && y < r.bottom + 6 && y + h > r.top - 6);
+  const cands = [{ right: 16, top: 14 }, { right: 18, bottom: 22 }, { left: 70, top: 14 }, { left: 16, bottom: 22 }];
+  for (const c of cands) {
+    const x = st.left + (c.left ?? st.width - c.right - w), y = st.top + (c.top ?? st.height - c.bottom - h);
+    if (!hits(x, y)) { for (const k of ['top', 'bottom', 'left', 'right']) zb.style[k] = c[k] == null ? 'auto' : c[k] + 'px'; return; }
+  }
+  const r = hits(st.right - 16 - w, st.top + 14);
+  Object.assign(zb.style, { top: `${Math.min(st.height - h - 8, r.bottom - st.top + 8)}px`, bottom: 'auto', right: '16px', left: 'auto' });
+}
 function setPanel(open, w = 'main') {
   $('#app').dataset[WINS[w].attr] = open ? 'open' : 'closed';
   // 手機一次只開一個（底部面板）
@@ -1665,6 +1716,7 @@ function setPanel(open, w = 'main') {
   $(WINS[w].id).dataset.min = 'false';
   fitView();
   syncAdjustUI();
+  placeZoomBar();
   requestRender();
 }
 // 手機：抽屜「收起」＝只留 48px 標題列，點標題再展開
@@ -2224,9 +2276,11 @@ function renderStickerGrid() {
     for (const ids of stickerSets.values()) for (const id of ids) if (!rank.has(id)) rank.set(id, k++);
     list.sort((a, b) => (rank.get(a.id) ?? 1e6) - (rank.get(b.id) ?? 1e6));
   }
+  const darkIds = new Set([...(stickerSets.get('neon') || []), ...(stickerSets.get('neonkao') || [])]);
   for (const def of list) {
     const b = document.createElement('button');
     b.type = 'button';
+    if (darkIds.has(def.id)) b.className = 'dark'; // 螢光、霓虹的細線放在深色底上才看得到
     b.setAttribute('aria-label', def.name);
     b.title = def.name;
     const c = makeCanvas(112, 112), ctx = c.getContext('2d');
@@ -2666,7 +2720,8 @@ function buildTapeUI() {
   $$('#tapeMats .chip').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.id === state.tapeMat)));
   // 預覽＋貼上
   const o = tapeOpts();
-  const pv = $('#tapePreview'), pc = pv.getContext('2d');
+  const pv = $('#tapePreview'), pc = pv.getContext('2d'), pdpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+  if (pv.width !== Math.round(190 * pdpr)) { pv.width = Math.round(190 * pdpr); pv.height = Math.round((190 * pdpr * 15) / 32); }
   tapeThumb(['v', o.shape, o.pattern, o.color, o.color2, o.material].join('|'), 320, 150, o, true, (prev) => {
     pc.clearRect(0, 0, pv.width, pv.height); pc.drawImage(prev, 0, 0, pv.width, pv.height);
   });
