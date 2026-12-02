@@ -53,15 +53,9 @@ film/
 ├── js/art/               新風格貼圖（法式、日式、Y2K、蠟筆）與共用形狀工具
 ├── js/exif.js            讀取拍攝日期
 ├── sw.js                 離線快取
-├── manifest.webmanifest  PWA 設定
-├── TEAM.md               團隊角色、審查流程與決策紀錄
-└── STYLE.md              美術風格資料庫（使用者參考圖的文字整理）
+└── manifest.webmanifest  PWA 設定
 ```
 
-本機測試：在 repo 根目錄執行 `python3 -m http.server`，打開 http://localhost:8000/film/ 。
+本機測試：在 repo 根目錄執行 `python3 -m http.server`，打開 http://localhost:8000/ 。
 
 > 色調為一般底片風格的模擬，非任何廠商官方數值。貼圖與塗鴉圖案皆為原創繪製；顏文字為常見符號組合。
-
-## 團隊與審查流程
-
-每次改版由六個角色審查（網頁美感、互動設計、侵權審查、貼圖美術、專案總監、品質與發布），流程與每次的決定記錄在 [TEAM.md](TEAM.md)。
