@@ -10,7 +10,7 @@ import {
   FRAMES, FRAME_COLORS, FREE_RATIO_FRAMES, cropAspect, computeCrop, layoutFrame, drawFrameBack, drawFrameFront, photoClip,
 } from './frames.js';
 import { TAPE_SHAPES, TAPE_PATTERNS, TAPE_COLORS, TAPE_MATERIALS, TAPE_MATERIAL_COLORWAYS, TAPE_SHAPE_GROUPS, TAPE_PATTERN_GROUPS, tapeOf, tapeAspect, drawTape } from './tape.js';
-import { PAPER_COLORS } from './paper.js';
+import { PAPER_COLORS, PAPER_MATERIALS, PAPER_MATERIAL_DEFAULT_COLOR, PAPER_EDGES, PAPER_DEFAULT, paperColorOf, drawPaper } from './paper.js';
 import { STICKERS, CATEGORIES, HIDDEN_CATS, HIDDEN_IDS, PALETTE, drawStickerDef, stickerBox, isRecolorable } from './stickers.js';
 import { FOUR_LAYOUTS, PAPERS, fourLayout, drawPaper, drawPaperFront, cellCrop } from './fourcut.js';
 import { readPhotoDate } from './exif.js';
@@ -38,12 +38,13 @@ const ROUND_FONT = '"Fredoka", "Chiron GoRound TC", sans-serif';
 const HAND_FONT = '"Fredoka", "Chiron GoRound TC", cursive';
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const TABS = ['film', 'doodle', 'sticker', 'frame'];            // 主要編輯（左側／手機底部導覽）
-const TOOLS = ['add', 'crop', 'tape', 'glue'];  // 文具工具列（快速創作）
-const PANES = [...TABS, 'crop', 'tape', 'glue']; // 「新增」不開面板，改開對話框（第十二版）
+const TOOLS = ['add', 'crop', 'tape', 'paper', 'glue'];  // 文具工具列（快速創作）
+const PANES = [...TABS, 'crop', 'tape', 'paper', 'glue']; // 「新增」不開面板，改開對話框（第十二版）
 const TOOL_INFO = {
   add: { name: '新增', tip: '新增：開新的一張、全部清除重來', icon: 'add' },
   crop: { name: '裁切', tip: '裁切：取景縮放、剪下形狀、剪過的紀錄', icon: 'scissors' },
   tape: { name: '膠帶', tip: '膠帶：選樣式貼一段紙膠帶', icon: 'tape' },
+  paper: { name: '色紙', tip: '色紙：選顏色剪出形狀', icon: 'paper' },
   glue: { name: '膠水', tip: '膠水：黏住貼圖、調整上下層', icon: 'glue' },
 };
 const PANE_INFO = {
@@ -53,6 +54,7 @@ const PANE_INFO = {
   frame: ['相框', '相框樣式、相紙與相機日期'],
   crop: ['裁切', '取景、剪下形狀、剪過的'],
   tape: ['紙膠帶', '① 形狀 → ② 花紋 → ③ 配色，再按「貼到照片上」'],
+  paper: ['色紙', '選顏色，點一個形狀就貼上；也可以自己剪'],
   glue: ['膠水・圖層', '上面的在最上層；黏住的不會被拖動'],
 };
 const FIXED_RATIO = { film35: '3:2', film35neg: '3:2', slide: '3:2', film120: '1:1', polaroid: '1:1', square: '1:1', mini: '約 3:4', wide: '約 16:10' };
@@ -109,7 +111,7 @@ const state = {
   doodle: { preset: 'pencil', pack: 'pencil', layout: 'edge', count: 16, countTouched: false, scale: 100, spacing: 1, seed: 1, glow: null },
   frame: { id: 'none', color: FRAME_COLORS[0], slideColor: '#f4f1ea', archColor: '#a99bc5', caption: '', filmNo: 12, crop: XF0(), seed: 7, ratio: 0, paper: 'dots' },
   cropCell: 0,
-  tools: { order: [...TOOLS], hidden: [] }, cropMode: 'frame', tapeMat: 'washi', tapeShape: 'strip', tapePattern: 'tp_plain', tapeWay: 0, tapeAspect: 1, tapePatScale: 1, tapeCustom: ['#F4EEDF', '#CB8875'], tapeRecent: [], tapeShapeCat: null, tapePatCat: null, tool: 'crop', zoom: 1, filmCell: -1,
+  tools: { order: [...TOOLS], hidden: [] }, cropMode: 'frame', tapeMat: 'washi', tapeShape: 'strip', tapePattern: 'tp_plain', paper: { ...PAPER_DEFAULT }, tapeWay: 0, tapeAspect: 1, tapePatScale: 1, tapeCustom: ['#F4EEDF', '#CB8875'], tapeRecent: [], tapeShapeCat: null, tapePatCat: null, tool: 'crop', zoom: 1, filmCell: -1,
   date: { on: false, value: todayISO(), format: 'yy', color: 'orange', pos: 'br', size: 'md' },
   glow: true,
   stickers: [], stash: { single: [], four: [] }, selected: null,
@@ -168,6 +170,11 @@ function loadPrefs() {
     if (Array.isArray(p.tapeCustom) && p.tapeCustom.length === 2 && p.tapeCustom.every(hex)) state.tapeCustom = p.tapeCustom.slice();
     if (Array.isArray(p.tapeRecent)) state.tapeRecent = p.tapeRecent.filter((id) => TAPE_PATTERNS.some((x) => x.id === id)).slice(0, 8);
     if (Number.isInteger(p.tapeWay) && p.tapeWay >= -1 && p.tapeWay < tapeWays().length) state.tapeWay = p.tapeWay;
+    if (p.paper && typeof p.paper === 'object') {
+      if (PAPER_COLORS.some((c) => c.hex === p.paper.color)) state.paper.color = p.paper.color;
+      if (PAPER_MATERIALS.some(([id]) => id === p.paper.material)) state.paper.material = p.paper.material;
+      if (PAPER_EDGES.some(([id]) => id === p.paper.edge)) state.paper.edge = p.paper.edge;
+    }
     if (typeof p.tapeAspect === 'number' && p.tapeAspect >= 0.6 && p.tapeAspect <= 1.8) state.tapeAspect = Math.round(p.tapeAspect * 10) / 10;
     if (typeof p.tapePatScale === 'number' && p.tapePatScale >= 0.5 && p.tapePatScale <= 2) state.tapePatScale = Math.round(p.tapePatScale * 10) / 10;
     if (p.ver !== 8 && state.doodle.preset === 'none') Object.assign(state.doodle, { preset: 'pencil', pack: 'pencil', layout: 'edge', count: 16 }); // 文具面板不記，下次打開回到主工具
@@ -184,7 +191,7 @@ function savePrefs() {
       localStorage.setItem(STORE_KEY, JSON.stringify({
         preset: state.preset, adj: state.adj, mode: state.mode,
         frame: { id: f.id, color: f.color, slideColor: f.slideColor, archColor: f.archColor, ratio: f.ratio, paper: f.paper },
-        tools: state.tools, ver: 8, tapeMat: state.tapeMat, tapeShape: state.tapeShape, tapePattern: state.tapePattern, tapeWay: state.tapeWay, tapeAspect: state.tapeAspect, tapePatScale: state.tapePatScale, tapeCustom: state.tapeCustom, tapeRecent: state.tapeRecent,
+        tools: state.tools, ver: 8, tapeMat: state.tapeMat, tapeShape: state.tapeShape, tapePattern: state.tapePattern, tapeWay: state.tapeWay, tapeAspect: state.tapeAspect, tapePatScale: state.tapePatScale, tapeCustom: state.tapeCustom, tapeRecent: state.tapeRecent, paper: state.paper,
         date: { on: d.on, format: d.format, color: d.color, pos: d.pos, size: d.size },
         glow: state.glow, tab: TABS.includes(state.tab) ? state.tab : 'film',
         doodle: { ...state.doodle, seed: 1 },
@@ -371,6 +378,9 @@ function stickerGeom(st, L) {
   } else if (st.kind === 'img') {
     const a = st.img.width / st.img.height;
     if (a >= 1) { w = unit; h = unit / a; } else { h = unit; w = unit * a; }
+  } else if (st.kind === 'paper') {
+    const a = st.a || 1;
+    if (a >= 1) { w = unit; h = unit / a; } else { h = unit; w = unit * a; }
   } else if (st.kind === 'tape') {
     // 第十三版：寬窄倍率 st.aspect（花紋大小不跟著變，跟形狀原本的高綁定）
     w = unit; h = unit * tapeAspect(st.shape || 'strip') * (st.aspect ?? 1);
@@ -447,6 +457,24 @@ function drawTextSticker(ctx, st, w, h, glow) {
   }
 }
 
+// ---- 色紙：剪法（形狀框或點，座標在一整張正方形色紙上）→ 剪下那塊的外框 0~1 點，和寬高比
+const paperPtsCache = new Map();
+function paperGeom(cut) {
+  const key = JSON.stringify([cut?.shape, cut?.ctrl]);
+  let r = paperPtsCache.get(key);
+  if (!r) {
+    let pts = cut?.ctrl?.length >= 3 ? splineLoop(cut.ctrl, 6) : shapePts(cut?.shape || defaultCutShape('circle'), 1, 1);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    const bw = x1 - x0 || 1, bh = y1 - y0 || 1;
+    pts = pts.map(([x, y]) => [(x - x0) / bw, (y - y0) / bh]);
+    r = { pts, a: bw / bh, box: Math.max(bw, bh) };
+    paperPtsCache.set(key, r);
+    if (paperPtsCache.size > 200) paperPtsCache.delete(paperPtsCache.keys().next().value);
+  }
+  return r;
+}
+const paperPts = (cut) => paperGeom(cut).pts;
 function drawSticker(ctx, st, L) {
   const g = stickerGeom(st, L);
   ctx.save();
@@ -462,6 +490,9 @@ function drawSticker(ctx, st, L) {
     drawStickerDef(ctx, def, st.color, k, st.glow ?? (state.glow ? 1 : 0), ss, st.seed ?? st.uid ?? 1);
   } else if (st.kind === 'img') {
     ctx.drawImage(st.img, -g.w / 2, -g.h / 2, g.w, g.h);
+  } else if (st.kind === 'paper') {
+    // 色紙：向量即時畫（匯出也清楚）；unit＝照片短邊，紋理才跟照片大小固定
+    drawPaper(ctx, paperPts(st.cut), g.w, g.h, { color: st.color, material: st.material, edge: st.edge || 'scissor', seed: st.cut?.seed ?? st.uid ?? 1, unit: Math.min(L.pw, L.ph) });
   } else if (st.kind === 'tape') {
     if (st.shape) drawTape(ctx, g.w, g.h, { shape: st.shape, pattern: st.id, color: st.color, color2: st.color2, material: st.material || 'washi', seed: st.seed ?? st.uid ?? 1, patScale: st.patScale ?? 1, baseH: g.h / (st.aspect ?? 1) });
     else drawTape(ctx, g.w, g.h, tapeOf(st.id), st.color, st.seed ?? st.uid ?? 1, st.material || 'washi');
@@ -879,7 +910,9 @@ function select(id) {
   state.selected = id;
   const sk = state.stickers.find((s) => s.uid === id);
   tapeEditUid = sk?.kind === 'tape' && !addingTape ? id : null;
+  paperEditUid = sk?.kind === 'paper' && !addingPaper ? id : null;
   if (state.tool === 'tape') buildTapeUI();
+  if (state.tool === 'paper' && isOpen('tool')) buildPaperUI();
   updateStickerBar();
   syncGlueUI();
   renderLayers();
@@ -924,16 +957,16 @@ function updateStickerBar() {
   $('#app').dataset.selected = String(!!st);
   $('#stageTools').hidden = !!st || !hasContent();
   if (!st) { showColors = false; return; }
-  const colorable = st.kind === 'text' || st.kind === 'tape' || (st.kind === 'svg' && isRecolorable(defOf(st)));
-  $('#actRecut').hidden = st.kind !== 'img'; // 剪下的圖：第一格「再剪」（img 沒有「顏色」，一樣 8 顆）
+  const colorable = st.kind === 'text' || st.kind === 'tape' || st.kind === 'paper' || (st.kind === 'svg' && isRecolorable(defOf(st)));
+  $('#actRecut').hidden = st.kind !== 'img' && st.kind !== 'paper'; // 剪下的圖：第一格「再剪」（img 沒有「顏色」，一樣 8 顆）
   const brushable = st.kind === 'tape';
-  $('#actBrush').hidden = !brushable; $('#actFlip').hidden = brushable; // 膠帶：「翻轉」換成「樣式刷」（維持 8 顆）
+  $('#actBrush').hidden = !brushable; $('#actFlip').hidden = brushable || st.kind === 'paper'; // 膠帶：「翻轉」換成「樣式刷」；色紙沒有翻轉（維持 8 顆）
   const sw = $('#stickerColors');
   $('#actColor').hidden = !colorable;
   $('#actColorDot').style.background = st.color || '#fff';
-  sw.hidden = !colorable || !showColors || st.kind === 'tape';
+  sw.hidden = !colorable || !showColors || st.kind === 'tape' || st.kind === 'paper';
   $('#actColor').querySelector('span:last-child')?.replaceChildren(st.kind === 'tape' ? '改樣式' : '顏色');
-  if (colorable && showColors && st.kind !== 'tape') {
+  if (colorable && showColors && st.kind !== 'tape' && st.kind !== 'paper') {
     buildSwatches(sw, paletteFor(st), st.color, (c) => { st.color = c; updateStickerBar(); requestRender(); });
   }
 }
@@ -972,6 +1005,11 @@ $('#stickerBar').addEventListener('click', (e) => {
     case 'recut': recutSticker(st); break;
     case 'brush': startBrush(st); break;
     case 'color':
+      if (st.kind === 'paper') { // 色紙的「顏色」＝打開色紙面板改這一張
+        paperEditUid = st.uid;
+        if (!(state.tool === 'paper' && isOpen('tool'))) togglePane('paper'); else buildPaperUI();
+        break;
+      }
       if (st.kind === 'tape') {
         tapeEditUid = st.uid;
         if (!(state.tool === 'tape' && isOpen('tool'))) togglePane('tape'); else buildTapeUI();
@@ -1007,7 +1045,7 @@ function toLocal(st, p) {
 let coarse = false; // 這次是手指（觸控）按的
 // ---- 樣式刷：把一條膠帶的樣式（形狀、花紋、配色、材質、寬度、花紋大小）刷到別條；位置大小角度不變
 let brush = null;
-const BRUSH_KEYS = { tape: ['shape', 'id', 'color', 'color2', 'material', 'aspect', 'patScale'], paper: ['color', 'material'] };
+const BRUSH_KEYS = { tape: ['shape', 'id', 'color', 'color2', 'material', 'aspect', 'patScale'], paper: ['color', 'material', 'edge'] };
 function startBrush(st) {
   const keys = BRUSH_KEYS[st.kind];
   if (!keys) return;
@@ -1665,7 +1703,7 @@ cmp.addEventListener('pointerdown', (e) => { e.preventDefault(); try { cmp.setPo
 cmp.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---------------------------------------------------------------- 兩個視窗：主要編輯（底片、塗鴉框、貼圖、相框）和文具（新增、裁切、膠帶、膠水）各自一個，不共用
-const TOOL_PANES = new Set(['add', 'crop', 'tape', 'glue']);
+const TOOL_PANES = new Set(['add', 'crop', 'tape', 'paper', 'glue']);
 const WINS = {
   main: { id: '#panel', attr: 'panel', key: 'filmdoodle:win', side: 'left' },
   tool: { id: '#panel2', attr: 'panel2', key: 'filmdoodle:win2', side: 'right' },
@@ -1779,7 +1817,7 @@ function setPanel(open, w = 'main') {
   // 手機一次只開一個（底部面板）
   if (open && isPhone()) $('#app').dataset[WINS[w === 'main' ? 'tool' : 'main'].attr] = 'closed';
   markSelected();
-  if (open) { placeWin(w); raiseWin(w); if (w === 'tool' && state.tool === 'glue') renderLayers(); if (w === 'tool' && state.tool === 'tape') buildTapeUI(); }
+  if (open) { placeWin(w); raiseWin(w); if (w === 'tool' && state.tool === 'glue') renderLayers(); if (w === 'tool' && state.tool === 'tape') buildTapeUI(); if (w === 'tool' && state.tool === 'paper') buildPaperUI(); }
   $(WINS[w].id).dataset.min = 'false';
   fitView();
   syncAdjustUI();
@@ -2450,6 +2488,11 @@ function defaultCutShape(type = 'circle', prev = null) {
 // 再剪：打開剪下視窗並載入原本的點／形狀；舊的剪貼（沒有原圖）用貼圖本身當原圖
 let oldCutHinted = false;
 function recutSticker(st) {
+  if (st.kind === 'paper') {
+    const c = st.cut || {};
+    openCut({ paper: { color: st.color, material: st.material, edge: st.edge }, recut: { src: paperSheet(st.color, st.material), ctrl: c.ctrl || [], shape: c.shape || null, mode: c.shape ? 'shape' : 'points', margin: 'none', seed: c.seed || 1 }, replaceUid: st.uid });
+    return;
+  }
   if (st.kind !== 'img') return;
   if (st.cut?.src) {
     openCut({ recut: st.cut, replaceUid: st.uid });
@@ -2462,6 +2505,8 @@ function openCut(opt = {}) {
   const rc = opt.recut || null;
   if (!opt.img && !rc && !hasContent()) { toast('先選照片'); return; }
   cut.recut = !!rc;
+  cut.paper = opt.paper || null; // 色紙：剪的是一整張色紙，剪好變成向量的色紙貼圖
+  if (cut.paper && !rc) opt.img = paperSheet(cut.paper.color, cut.paper.material);
   cut.src = opt.img || rc?.src || null;
   cut.replaceUid = opt.replaceUid ?? null;
   cut.cell = state.mode === 'four' ? (state.four.photos[state.cropCell] ? state.cropCell : state.four.photos.findIndex(Boolean)) : -1;
@@ -2474,7 +2519,10 @@ function openCut(opt = {}) {
   cut.seed = rc?.seed || 1 + Math.floor(Math.random() * 9999);
   cut.image = cutSourceImage();
   if (cut.mode === 'shape' && !cut.shape) cut.shape = defaultCutShape(opt.shapeType || 'circle');
-  $('#cutNote').hidden = !rc || !!opt.legacy;
+  if (cut.paper) { cut.margin = 'none'; if (!rc) { cut.mode = 'shape'; cut.shape = defaultCutShape(opt.shapeType || 'heart'); } }
+  $('[data-cutmode="auto"]').hidden = !!cut.paper;
+  $('#cutMargins').closest('.sub').hidden = !!cut.paper;
+  $('#cutNote').hidden = !rc || !!opt.legacy || !!cut.paper;
   $('#cutTitle').textContent = rc ? '再剪' : '剪下';
   $('#btnCutSticker').textContent = rc ? '改好了' : '做成貼圖';
   const cells = $('#cutCells');
@@ -2805,6 +2853,7 @@ function buildCutUI() {
     const cc = curCut();
     if (!cc) return;
     commitHistory();
+    if (cut.paper) { finishPaperCut(); return; }
     const img = makeCutSticker(cut.image, cc);
     const info = { src: cut.image, ctrl: cut.shape && cut.mode === 'shape' ? null : cut.ctrl.map((p) => p.slice()), shape: cut.mode === 'shape' && cut.shape ? { ...cut.shape } : null, mode: cut.mode, margin: cut.margin, seed: cut.seed, box: img.cutBox || 1 };
     $('#cutDialog').close();
@@ -3073,6 +3122,94 @@ $('#btnTapeAdd')?.addEventListener('click', () => {
 });
 $('#btnTapeNew')?.addEventListener('click', () => { tapeEditUid = null; select(null); buildTapeUI(); });
 
+// ---------------------------------------------------------------- 文具：色紙（第十三版）
+// 選顏色、紙材 → 點一個形狀就貼一片到照片上；「自己剪…」打開剪下視窗剪一整張色紙
+let paperEditUid = null, addingPaper = false;
+function paperEditing() { const st = selectedSticker(); return st?.kind === 'paper' && st.uid === paperEditUid ? st : null; }
+const paperSheetCache = new Map();
+function paperSheet(color, material) {
+  const key = color + '|' + material;
+  if (!paperSheetCache.has(key)) {
+    const S = 900, c = makeCanvas(S, S), x = c.getContext('2d');
+    x.translate(S / 2, S / 2);
+    drawPaper(x, [[0, 0], [1, 0], [1, 1], [0, 1]], S * 0.96, S * 0.96, { color, material, seed: 2, unit: S, edge: 'scissor' });
+    paperSheetCache.set(key, c);
+    if (paperSheetCache.size > 6) { const k0 = paperSheetCache.keys().next().value; paperSheetCache.get(k0).width = 0; paperSheetCache.delete(k0); }
+  }
+  return paperSheetCache.get(key);
+}
+function addPaper(cutInfo) {
+  const g = paperGeom(cutInfo);
+  addingPaper = true;
+  addSticker({ kind: 'paper', color: state.paper.color, material: state.paper.material, edge: state.paper.edge, cut: cutInfo, a: g.a, size: 0.3, rot: (Math.random() - 0.5) * 0.2 });
+  addingPaper = false;
+}
+// 剪下視窗「做成貼圖／改好了」：色紙
+function finishPaperCut() {
+  const info = { shape: cut.mode === 'shape' && cut.shape ? { ...cut.shape } : null, ctrl: cut.mode === 'shape' ? null : cut.ctrl.map((p) => p.slice()), seed: cut.seed };
+  const g = paperGeom(info);
+  $('#cutDialog').close();
+  const old = cut.replaceUid != null ? state.stickers.find((s) => s.uid === cut.replaceUid) : null;
+  if (old && cut.recut) {
+    const oldBox = paperGeom(old.cut).box || 1;
+    Object.assign(old, { cut: info, a: g.a, size: clampSize(old.size * (g.box / oldBox)) });
+    select(old.uid); requestRender(); commitHistory();
+    toast('已重剪', { label: '復原', run: undo });
+    return;
+  }
+  addSticker({ kind: 'paper', color: cut.paper.color, material: cut.paper.material, edge: cut.paper.edge, cut: info, a: g.a, size: Math.max(0.12, Math.min(0.6, 0.45 * g.box)) });
+}
+function buildPaperUI() {
+  if (!$('#paperColors')) return;
+  const ed = paperEditing();
+  if (ed) Object.assign(state.paper, { color: ed.color, material: ed.material, edge: ed.edge || 'scissor' });
+  const apply = () => { const st = paperEditing(); if (st) { Object.assign(st, { color: state.paper.color, material: state.paper.material, edge: state.paper.edge }); renderLayers(); requestRender(); } buildPaperUI(); savePrefs(); };
+  buildSwatches($('#paperColors'), PAPER_COLORS.map((c) => c.hex), state.paper.color, (c) => { state.paper.color = c; apply(); });
+  $$('#paperColors .swatch').forEach((b) => { const pc = paperColorOf(b.getAttribute('aria-label')); b.setAttribute('aria-label', pc.name); b.title = pc.name; });
+  const chipsOf = (box, list, cur, onPick) => {
+    box.innerHTML = '';
+    for (const [id, name] of list) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.textContent = name; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(id === cur));
+      b.addEventListener('click', () => onPick(id));
+      box.append(b);
+    }
+  };
+  chipsOf($('#paperMats'), PAPER_MATERIALS, state.paper.material, (id) => {
+    state.paper.material = id;
+    if (PAPER_MATERIAL_DEFAULT_COLOR[id]) state.paper.color = PAPER_MATERIAL_DEFAULT_COLOR[id];
+    apply();
+  });
+  chipsOf($('#paperEdges'), PAPER_EDGES, state.paper.edge, (id) => { state.paper.edge = id; apply(); });
+  // 形狀縮圖：用目前的顏色、紙材畫；點一下就貼一片
+  const box = $('#paperShapes');
+  box.innerHTML = '';
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  for (const s of CUT_SHAPES) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('aria-label', `${s.name}色紙`); b.title = s.name;
+    const c = makeCanvas(Math.round(56 * dpr), Math.round(56 * dpr));
+    const n = document.createElement('span'); n.textContent = s.name;
+    b.append(c, n);
+    const { color, material, edge } = state.paper;
+    lazyPaint(c, () => {
+      const x = c.getContext('2d'), g = paperGeom({ shape: defaultCutShape(s.id) }), S = c.width * 0.78;
+      const w = g.a >= 1 ? S : S * g.a, h = g.a >= 1 ? S / g.a : S;
+      x.clearRect(0, 0, c.width, c.height); x.translate(c.width / 2, c.height / 2);
+      drawPaper(x, g.pts, w, h, { color, material, edge, seed: 4, unit: c.width * 2.2 });
+    });
+    b.addEventListener('click', () => { addPaper({ shape: defaultCutShape(s.id), seed: 1 + Math.floor(Math.random() * 9999) }); });
+    box.append(b);
+  }
+  $('#paperEdit').hidden = !ed;
+}
+$('#btnPaperCut')?.addEventListener('click', () => {
+  if (!hasContent()) { toast('先選照片'); return; }
+  openCut({ paper: { ...state.paper } });
+});
+$('#btnPaperBrush')?.addEventListener('click', () => { const st = paperEditing(); if (st) startBrush(st); });
+$('#btnPaperNew')?.addEventListener('click', () => { paperEditUid = null; select(null); buildPaperUI(); });
+
 // ---------------------------------------------------------------- 膠水：把貼圖黏好（點照片不會再選到、拖動）
 function glueState() {
   const n = state.stickers.length, glued = state.stickers.filter((s) => s.glued).length;
@@ -3104,7 +3241,7 @@ function syncGlueUI() {
 }
 
 // ---------------------------------------------------------------- 膠水・圖層：一個清單，上面的在最上層；每一列可以選取、黏住／撕開、上下移、刪除
-const stickerName = (st) => (st.kind === 'tape' ? `${tapeOf(st.id).name}紙膠帶` : st.kind === 'img' ? '我的圖' : st.kind === 'svg' ? defOf(st).name : '貼圖');
+const stickerName = (st) => (st.kind === 'paper' ? `${paperColorOf(st.color).name}色紙` : st.kind === 'tape' ? `${tapeOf(st.id).name}紙膠帶` : st.kind === 'img' ? '我的圖' : st.kind === 'svg' ? defOf(st).name : '貼圖');
 function renderLayers() {
   const list = $('#layerList');
   if (!list || state.tool !== 'glue' || !isOpen('tool')) return;
@@ -3150,13 +3287,28 @@ function toolArt(id) {
   const def = STICKERS.find((d) => d.id === id), c = document.createElement('canvas');
   c.className = 'tool-art';
   c.setAttribute('aria-hidden', 'true');
-  if (!def) return c;
+  if (!def) { if (id === 'tl_paper') drawPaperToolArt(c); return c; }
   const [vw, vh] = stickerBox(def), dpr = Math.min(3, window.devicePixelRatio || 1), cssW = 76, cssH = (cssW * vh) / vw;
   c.width = Math.round(cssW * dpr); c.height = Math.round(cssH * dpr);
   const ctx = c.getContext('2d'), k = c.width / vw;
   ctx.scale(k, k);
   drawStickerDef(ctx, def, def.color, k, 0, 1, 5);
   return c;
+}
+// 色紙文具的暫時圖示（網頁美感的 tl_paper 還沒來時）：一疊扇開的色紙，最上面一張折一角
+function drawPaperToolArt(c) {
+  const dpr = Math.min(3, window.devicePixelRatio || 1), cssW = 76, cssH = (cssW * 56) / 160;
+  c.width = Math.round(cssW * dpr); c.height = Math.round(cssH * dpr);
+  const x = c.getContext('2d'), u = c.height;
+  x.scale(1, 1);
+  const sheets = [['#A6B58A', -0.32], ['#9CB9D0', -0.12], ['#CB8875', 0.08], ['#E9D79A', 0.26]];
+  sheets.forEach(([col, r], i) => {
+    const w = u * 0.95, h = u * 0.72;
+    x.save(); x.translate(c.width / 2 + (i - 1.5) * u * 0.16, c.height * 0.55); x.rotate(r);
+    drawPaper(x, i === 3 ? [[0, 0], [0.78, 0], [1, 0.26], [1, 1], [0, 1]] : [[0, 0], [1, 0], [1, 1], [0, 1]], w, h, { color: col, material: 'matte', seed: 3 + i, unit: u * 6 });
+    if (i === 3) { x.fillStyle = '#f6f1e4'; x.beginPath(); x.moveTo(w * 0.28, -h / 2); x.lineTo(w / 2, -h / 2 + h * 0.26); x.lineTo(w * 0.3, -h / 2 + h * 0.22); x.closePath(); x.fill(); }
+    x.restore();
+  });
 }
 function buildStationery() {
   const bar = $('#stationery');
@@ -3658,7 +3810,7 @@ function init() {
   placeRail();
   bindLongTips();
   // 兩個視窗的面板搬到各自的位置
-  for (const id of ['crop', 'tape', 'glue']) $('#panel2 .tab-body').append($(`.pane[data-pane="${id}"]`));
+  for (const id of ['crop', 'tape', 'paper', 'glue']) $('#panel2 .tab-body').append($(`.pane[data-pane="${id}"]`));
   setTab(state.tool);
   setTab(state.tab);
   if (!isPhone()) { setPanel(false, 'main'); setPanel(false, 'tool'); } else setPanel(false, 'tool');

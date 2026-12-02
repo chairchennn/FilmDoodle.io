@@ -345,6 +345,29 @@
           <p class="note">剪過的只保留在這次打開的頁面；照片只在你的裝置上處理，不會上傳。 <button class="link-btn inline" type="button" id="btnAbout2">關於 FilmDoodle</button></p>
         </section>
 
+        <!-- 文具：色紙（第十三版） -->
+        <section class="pane" data-pane="paper" role="tabpanel" hidden>
+          <div class="paper-edit" id="paperEdit" hidden>
+            <p class="hint">正在修改這張色紙</p>
+            <button type="button" class="chip" id="btnPaperBrush">樣式刷</button>
+            <button type="button" class="chip" id="btnPaperNew">改成剪新的</button>
+          </div>
+          <div class="sub first">
+            <span class="sub-label">① 顏色</span>
+            <div class="swatches paper-colors" id="paperColors" role="radiogroup" aria-label="色紙顏色"></div>
+          </div>
+          <div class="sub">
+            <span class="sub-label">② 紙材</span>
+            <div class="chips" id="paperMats" role="radiogroup" aria-label="紙材"></div>
+            <div class="chips" id="paperEdges" role="radiogroup" aria-label="紙邊"></div>
+          </div>
+          <div class="sub">
+            <span class="sub-label">③ 剪形狀・點一下就貼上</span>
+            <div class="paper-shapes" id="paperShapes"></div>
+          </div>
+          <button type="button" class="chip strong" id="btnPaperCut">自己剪…</button>
+        </section>
+
         <!-- 文具：紙膠帶 -->
         <section class="pane" data-pane="tape" role="tabpanel" hidden>
           <div class="tape-go" id="tapeGo" data-editing="false">
