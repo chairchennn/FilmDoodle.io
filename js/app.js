@@ -965,7 +965,7 @@ $('#stage').addEventListener('wheel', (e) => {
   if (!(e.ctrlKey || e.metaKey) && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { const vp = $('#viewport'); vp.scrollLeft += e.deltaX; return; }
   const z0 = state.zoom || 1;
   setZoom(z0 * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
-  if (!zoomTipShown && state.zoom > 1.01) { zoomTipShown = true; toast('放大了：拖照片外面的空白處可以移動，按「100%」回到原本大小'); }
+  if (!zoomTipShown && state.zoom > 1.01) { zoomTipShown = true; toast('滾輪縮放畫面・拖曳移動・點「100%」還原'); }
 }, { passive: false });
 let zoomTipShown = false;
 // 放大後拖空白處（或沒在調整、沒點到東西的照片）＝移動畫面
@@ -1681,13 +1681,13 @@ function syncDoodleBar() {
   if (!it) return;
   $('#dactGlyph').disabled = packGlyphs(it).length < 2;
   $('#dactColor').disabled = packColors(it).length < 2;
-  $('#dactColor').title = $('#dactColor').disabled ? '這一套保持原本配色，不換顏色' : '';
+  $('#dactColor').title = $('#dactColor').disabled ? '這一款只有一種顏色' : '';
   $('#dactColorDot').style.background = it.color || '#fff';
   $('#dactReset').disabled = !doodleEdits()?.[doodleSel];
 }
 function doodleAct(act) {
   const i = doodleSel, it = doodleSelItem();
-  if (act === 'done') { selectDoodleItem(null); return; }
+  if (act === 'done') { selectDoodleItem(null); setDoodleEdit(false); return; }
   if (i == null || !it) return;
   commitHistory();
   if (act === 'glyph') {
@@ -2230,6 +2230,7 @@ function togglePane(t) {
   }
   setTab(t);
   setPanel(true, w);
+  if (isPhone()) setDrawerMin(w, false); // 切換工具時抽屜一律展開
   $(WINS[w].id).querySelector('.tab-body').scrollTop = 0; // 抽屜顯示出來之後再捲回最上面
 }
 $('#btnPanelClose').addEventListener('click', (e) => { e.stopPropagation(); if (isPhone()) setDrawerMin('main', true); else setPanel(false, 'main'); });
