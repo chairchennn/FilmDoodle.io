@@ -6,6 +6,7 @@
 import { rng } from './film.js';
 import { STICKERS, stickerBox, isRecolorable } from './stickers.js';
 import { PACKS_V9, PRESETS_V9 } from './art/v9.js';
+import { PACKS_V14, PRESETS_V14, AMOUNTS_V14 } from './art/v14.js';
 
 // 排列：回傳 0~1，越大越適合放塗鴉。sx/sy = 寬/高 除以短邊（短邊 = 1）
 export const LAYOUTS = [
@@ -240,7 +241,7 @@ export const DOODLE_PRESETS = [
 // 第十三版：少／中／多＝預設 × 0.6 ／預設 ／ 預設 × 1.5（再用 maxCount 夾住）；整體畫面款式的範圍也縮小
 export const OVERLAY_COUNT = { stitch: [3, 20], stipple: [1, 6], printgrid: [2, 9] };
 // 給 app.js 的 amountOf：少中多的數字（overlay 款式指定固定的 1／3／5 等）
-export const AMOUNTS = { stitch: [4, 8, 14], stipple: [1, 3, 5], printgrid: [3, 6, 9] };
+export const AMOUNTS = { stitch: [4, 8, 14], stipple: [1, 3, 5], printgrid: [3, 6, 9], ...AMOUNTS_V14 };
 export function amountsFor(preset) {
   const p = DOODLE_PRESETS.find((x) => x.id === preset);
   if (!p) return [8, 16, 24];
@@ -469,3 +470,7 @@ Object.assign(PACKS, PACKS_V9);
   const SEC = { pixel: 'mixed', dotstar: 'draw', cats: 'draw' };
   for (const p of PRESETS_V9) if (!DOODLE_PRESETS.some((x) => x.id === p.id)) DOODLE_PRESETS.push({ ...p, section: p.section || SEC[p.id] || 'draw' });
 }
+
+// 第十四版：水彩小景、布片縫貼、藍墨剪貼（素材與筆刷在 art/v14.js）
+Object.assign(PACKS, PACKS_V14);
+for (const p of PRESETS_V14) if (!DOODLE_PRESETS.some((x) => x.id === p.id)) DOODLE_PRESETS.push(p);

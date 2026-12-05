@@ -2190,3 +2190,12 @@ details.cute-group summary { color: var(--ink-2); }
 
 .app[data-zoomed="true"] .stage { cursor: grab; }
 .stage[data-panning="true"], .stage[data-panning="true"] * { cursor: grabbing !important; }
+
+/* v14：塗鴉框逐個調整 */
+.doodle-tweak { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.doodle-tweak .chip { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+.doodle-tweak .chip svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.doodle-tweak-info { font-size: 14px; color: var(--ink-2, #6b5a50); display: inline-flex; align-items: center; }
+.doodle-tweak-info .link-btn { min-height: 44px; padding: 0 6px; }
+.doodle-bar .sticker-actions { justify-content: space-around; }
+.doodle-bar button:disabled { opacity: .4; }

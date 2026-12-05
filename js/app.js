@@ -108,7 +108,7 @@ const state = {
   four: { layout: 'strip', paper: 'white', photos: [null, null, null, null], ver: 0 },
   preset: 'flash',
   adj: defaultAdj('flash'),
-  doodle: { preset: 'pencil', pack: 'pencil', layout: 'edge', count: 16, countTouched: false, scale: 100, spacing: 1, seed: 1, glow: null },
+  doodle: { preset: 'pencil', pack: 'pencil', layout: 'edge', count: 16, countTouched: false, scale: 100, spacing: 1, seed: 1, glow: null, edits: null },
   frame: { id: 'none', color: FRAME_COLORS[0], slideColor: '#f4f1ea', archColor: '#a99bc5', caption: '', filmNo: 12, crop: XF0(), seed: 7, ratio: 0, paper: 'dots' },
   cropCell: 0,
   tools: { order: [...TOOLS], hidden: [] }, cropMode: 'frame', tapeMat: 'washi', tapeShape: 'strip', tapePattern: 'tp_plain', paper: { ...PAPER_DEFAULT }, tapeWay: 0, tapeAspect: 1, tapePatScale: 1, tapeCustom: ['#F4EEDF', '#CB8875'], tapeRecent: [], tapeShapeCat: null, tapePatCat: null, tool: 'crop', zoom: 1, filmCell: -1,
@@ -194,7 +194,7 @@ function savePrefs() {
         tools: state.tools, ver: 8, tapeMat: state.tapeMat, tapeShape: state.tapeShape, tapePattern: state.tapePattern, tapeWay: state.tapeWay, tapeAspect: state.tapeAspect, tapePatScale: state.tapePatScale, tapeCustom: state.tapeCustom, tapeRecent: state.tapeRecent, paper: state.paper,
         date: { on: d.on, format: d.format, color: d.color, pos: d.pos, size: d.size },
         glow: state.glow, tab: TABS.includes(state.tab) ? state.tab : 'film',
-        doodle: { ...state.doodle, seed: 1 },
+        doodle: { ...state.doodle, seed: 1, edits: null }, // 個別調整跟著這張照片，不記成偏好
         four: { layout: state.four.layout, paper: state.four.paper },
       }));
     } catch { /* 私密模式等情況寫不進去也沒關係 */ }
@@ -537,6 +537,9 @@ let preCache = { key: '', canvas: null }; // 底片＋柔焦、光暈、漏光�
 let fourCache = { key: '', canvas: null };
 const cellCache = new Map();
 let doodleCache = { key: '', items: [] };
+// v14 逐個調整：開關（不存）、選中的塗鴉 index、單張／四格各自的調整、等確認的重新產生
+let doodleEdit = false, doodleSel = null, pendingRegen = null;
+const doodleEditStash = { single: null, four: null };
 let fontsVersion = 0;
 // 字型載入只影響有字的東西（顏文字塗鴉、文字貼圖）；其他時候不要因為面板載入字型就整張重算
 const usesText = () => !!PACKS[state.doodle.pack]?.kao && state.doodle.preset !== 'none' && !overlayKind();
@@ -573,15 +576,48 @@ function dateBoxNorm() {
   const a = photoAspect(), w = a >= 1 ? 1000 * a : 1000, h = a >= 1 ? 1000 : 1000 / a, b = dateStampBox(w, h, text, d.pos, d.size);
   return b && { x0: b.x0 / w, x1: b.x1 / w, y0: b.y0 / h, y1: b.y1 / h };
 }
-function doodleItems() {
+function rawDoodleItems() {
   const d = state.doodle;
   if (d.preset === 'none' || !hasContent()) return [];
   const aspect = photoAspect(), avoid = dateBoxNorm();
   const lum = photoLum();
-  const key = JSON.stringify([d, aspect, avoid, lum.key]);
+  const key = JSON.stringify([{ ...d, edits: undefined }, aspect, avoid, lum.key]); // 個別調整不重算排列（拖曳時才快）
   if (doodleCache.key !== key) doodleCache = { key, items: generateDoodles(d, aspect, avoid, lum.at) };
   return doodleCache.items;
 }
+// v14：塗鴉框每個圖案個別調整（state.doodle.edits = { key, items: { [index]: { dx, dy, ds, dr, hidden, glyph, color } } }）
+// index＝generateDoodles 輸出的順序；dx/dy 是畫布寬的比例，ds 倍數，dr 弧度。key 不符就當作沒有調整。
+// 在 generateDoodles 之後、繪製之前統一套用：預覽、快速拖曳、四格、匯出都走 doodleItems()。
+const doodleEditKey = () => { const d = state.doodle; return [d.preset, d.pack, d.layout, d.seed, d.count, state.mode, photoAspect().toFixed(3)].join('|'); };
+function doodleEdits() {
+  const e = state.doodle.edits;
+  if (!e || !e.items || typeof e.items !== 'object' || !hasContent() || overlayKind()) return null;
+  return e.key === doodleEditKey() ? e.items : null;
+}
+const doodleEditCount = () => Object.keys(doodleEdits() || {}).length;
+let editedCache = { raw: null, json: '', out: [] };
+// 全部（含隱藏的，hidden: true）——點選要用原本的 index
+function editedDoodles() {
+  const raw = rawDoodleItems(), ed = doodleEdits();
+  if (!ed || !raw.length) return raw;
+  const json = JSON.stringify(ed) + photoAspect();
+  if (editedCache.raw === raw && editedCache.json === json) return editedCache.out;
+  const a = photoAspect();
+  const out = raw.map((it, i) => {
+    const e = ed[i];
+    if (!e) return it;
+    const o = { ...it };
+    if (e.glyph != null) { if (o.kind === 'svg') o.id = e.glyph; else o.text = e.glyph; }
+    if (e.color) o.color = e.color;
+    o.x += +e.dx || 0; o.y += (+e.dy || 0) * a;
+    o.size *= +e.ds || 1; o.rot = (o.rot || 0) + (+e.dr || 0);
+    if (e.hidden) o.hidden = true;
+    return o;
+  });
+  editedCache = { raw, json, out };
+  return out;
+}
+const doodleItems = () => editedDoodles().filter((it) => !it.hidden);
 // 第十三版：照片縮到 32×32 的亮度，給塗鴉框挑看得清楚的顏色（lumAt(x, y)，x、y 是照片 0~1）
 let lumCache = { key: '', at: null };
 function photoLum() {
@@ -857,6 +893,7 @@ function render() {
   compose(vctx, photo, L, o, true);
   const sel = selectedSticker();
   if (sel) drawSelection(vctx, sel, L);
+  drawDoodleEditMarks(vctx, L);
   if (state.mode === 'four') {
     if (adjusting() || gesture?.tgt) drawCellOutline(vctx, state.cropCell);
     else if (filmCellOn() && state.tab === 'film' && isOpen('main')) drawCellOutline(vctx, state.filmCell);
@@ -937,7 +974,7 @@ let zoomTipShown = false;
   const canPan = () => (state.zoom || 1) > 1.01 && (vp.scrollWidth > vp.clientWidth || vp.scrollHeight > vp.clientHeight);
   $('#stage').addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || !canPan() || e.target.closest('.zoom-bar, .pane, .window, dialog, button, input, #empty')) return;
-    if (e.target === view && (adjusting() || hitSticker(toCanvas(e)) || state.selected)) return;
+    if (e.target === view && (adjusting() || hitSticker(toCanvas(e)) || state.selected || (doodleEditing() && (doodleSel != null || doodleHit(toCanvas(e)) != null)))) return;
     pan = { id: e.pointerId, x: e.clientX, y: e.clientY, sl: vp.scrollLeft, st: vp.scrollTop };
     $('#stage').dataset.panning = 'true';
   }, true);
@@ -954,7 +991,7 @@ const pxPerCss = () => {
   return r.width ? view.width / r.width : 1;
 };
 
-function drawSelection(ctx, st, L) {
+function drawSelection(ctx, st, L, noDel = false) {
   const g = stickerGeom(st, L), k = pxPerCss(), pad = 6 * k;
   const x0 = -g.w / 2 - pad, y0 = -g.h / 2 - pad, x1 = g.w / 2 + pad, y1 = g.h / 2 + pad;
   ctx.save();
@@ -968,13 +1005,15 @@ function drawSelection(ctx, st, L) {
   ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
   ctx.setLineDash([]);
   const r = 13 * k;
-  // 刪除
-  ctx.fillStyle = '#ff6b6b';
-  ctx.beginPath(); ctx.arc(x0, y0, r, 0, Math.PI * 2); ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.4 * k; ctx.lineCap = 'round';
-  const q = r * 0.4;
-  ctx.beginPath(); ctx.moveTo(x0 - q, y0 - q); ctx.lineTo(x0 + q, y0 + q); ctx.moveTo(x0 + q, y0 - q); ctx.lineTo(x0 - q, y0 + q); ctx.stroke();
+  // 刪除（塗鴉逐個調整不畫：小圖案上容易誤按，刪除放在動作列）
+  if (!noDel) {
+    ctx.fillStyle = '#ff6b6b';
+    ctx.beginPath(); ctx.arc(x0, y0, r, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.4 * k; ctx.lineCap = 'round';
+    const q = r * 0.4;
+    ctx.beginPath(); ctx.moveTo(x0 - q, y0 - q); ctx.lineTo(x0 + q, y0 + q); ctx.moveTo(x0 + q, y0 - q); ctx.lineTo(x0 - q, y0 + q); ctx.stroke();
+  }
   // 膠帶：長邊中點的寬度把手（拖上下改寬窄）
   if (st.kind === 'tape') {
     ctx.save();
@@ -1008,6 +1047,7 @@ const selectedSticker = () => state.stickers.find((s) => s.uid === state.selecte
 
 function select(id) {
   state.selected = id;
+  if (id != null) doodleSel = null;
   const sk = state.stickers.find((s) => s.uid === id);
   // 第十三版：選著的膠帶／色紙＝面板改的對象（剛貼上的也一樣）；「貼到照片上」和形狀格子永遠貼新的
   tapeEditUid = sk?.kind === 'tape' ? id : null;
@@ -1056,8 +1096,11 @@ function syncAdjustUI() {
 function updateStickerBar() {
   const st = adjusting() || brush ? null : selectedSticker(), bar = $('#stickerBar');
   bar.hidden = !st;
-  $('#app').dataset.selected = String(!!st);
-  $('#stageTools').hidden = !!st || !hasContent();
+  const dsel = !st && doodleSel != null && doodleEditing();
+  $('#doodleBar').hidden = !dsel;
+  $('#app').dataset.selected = String(!!st || dsel);
+  $('#stageTools').hidden = !!st || dsel || !hasContent();
+  if (dsel) syncDoodleBar();
   if (!st) { showColors = false; return; }
   const colorable = st.kind === 'text' || st.kind === 'tape' || st.kind === 'paper' || (st.kind === 'svg' && isRecolorable(defOf(st)));
   $('#actRecut').hidden = st.kind !== 'img' && st.kind !== 'paper'; // 剪下的圖：第一格「再剪」（img 沒有「顏色」，一樣 8 顆）
@@ -1218,6 +1261,7 @@ view.addEventListener('pointerdown', (e) => {
   const p = toCanvas(e);
   pointers.set(e.pointerId, p);
   coarse = e.pointerType === 'touch' || e.pointerType === 'pen';
+  if (doodleEditing() && !brush) { doodleDown(p); return; }
   const sel = selectedSticker();
   if (pointers.size === 2) {
     const [a, b] = [...pointers.values()];
@@ -1319,6 +1363,11 @@ view.addEventListener('pointermove', (e) => {
   if (!lastL) return;
   const p = toCanvas(e);
   if (!pointers.has(e.pointerId)) {
+    if (e.pointerType === 'mouse' && doodleEditing()) {
+      const it = doodleSelItem(), h = it && hitHandle(it, p);
+      view.style.cursor = h === 'rot' ? 'nwse-resize' : doodleHit(p) != null ? 'move' : 'default';
+      return;
+    }
     if (e.pointerType === 'mouse') {
       const sel = selectedSticker(), h = sel && hitHandle(sel, p);
       view.style.cursor = h === 'rot' ? 'nwse-resize' : h === 'del' ? 'pointer' : hitSticker(p) ? 'move' : (!sel && photoTargetAt(p)) ? 'grab' : 'default';
@@ -1326,6 +1375,7 @@ view.addEventListener('pointermove', (e) => {
     return;
   }
   pointers.set(e.pointerId, p);
+  if (gesture?.doodle) { doodleMove(p); return; }
   if (longPress && Math.hypot(e.clientX - longPress.sx, e.clientY - longPress.sy) > 8) cancelLongPress();
   if (gesture?.type === 'hint') {
     if (Math.hypot(p.x - gesture.p0.x, p.y - gesture.p0.y) > 10 * pxPerCss()) { gesture = null; moveHint(); }
@@ -1392,6 +1442,7 @@ view.addEventListener('pointermove', (e) => {
 
 function endPointer(e) {
   pointers.delete(e.pointerId);
+  if (gesture?.doodle) { doodleUp(); return; }
   cancelLongPress();
   // 膠帶拖動／縮放時先用快取的近似圖，放開後背景畫好清楚版，再畫一次
   if (!pointers.size) { requestRender(); setTimeout(requestRender, 120); }
@@ -1416,6 +1467,7 @@ view.addEventListener('pointerup', endPointer);
 view.addEventListener('pointercancel', endPointer);
 view.addEventListener('wheel', (e) => {
   if (e.ctrlKey || e.metaKey) return; // 交給工作畫面縮放
+  if (doodleWheel(e)) return; // 逐個調整：滑鼠在選中的塗鴉上 → 縮放／Shift 旋轉（preventDefault 讓 #stage 不縮放畫面）
   const sel0 = selectedSticker(), hit = sel0 && hitSticker(toCanvas(e));
   const sel = hit && (hit.uid ?? hit) === sel0.uid ? sel0 : null; // 只有滑鼠在選中的貼圖上才調它
   if (!sel) {
@@ -1442,6 +1494,11 @@ view.addEventListener('wheel', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.target.closest('input, textarea, dialog')) return;
   if (brush && e.key === 'Escape') { endBrush(); return; }
+  if (doodleSel != null && doodleEditing()) {
+    if (e.key === 'Escape') { e.preventDefault(); selectDoodleItem(null); }
+    else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); doodleAct('hide'); }
+    return;
+  }
   const sel = selectedSticker();
   if (!sel) return;
   const step = e.shiftKey ? 0.05 : 0.01;
@@ -1452,6 +1509,222 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowUp') { sel.y -= step; requestRender(); e.preventDefault(); }
   else if (e.key === 'ArrowDown') { sel.y += step; requestRender(); e.preventDefault(); }
 });
+
+// ---------------------------------------------------------------- v14：塗鴉框逐個調整
+// 只有「一個一個圖案」的塗鴉框可以（整體畫面款式：十字繡、點描、版畫方格不行）；塗鴉框面板開著才算
+const doodleTweakable = () => hasContent() && state.doodle.preset !== 'none' && !overlayKind();
+const doodleEditing = () => doodleEdit && doodleTweakable() && state.tab === 'doodle' && isOpen('main') && !adjusting();
+const doodleSelItem = () => (doodleSel != null && doodleEditing() ? editedDoodles()[doodleSel] || null : null);
+function setDoodleEdit(on, quiet = false) {
+  if (on && !doodleTweakable()) { if (!quiet) toast(hasContent() ? '這一款是整張畫面的效果，不能逐個調整' : '先選照片'); on = false; }
+  if (doodleEdit === on && (on || doodleSel == null)) { syncDoodleEditUI(); return; }
+  doodleEdit = on;
+  if (!on) doodleSel = null;
+  else { if (state.selected) select(null); if (!quiet) toast(isPhone() ? '點一個塗鴉：拖曳移動・兩指縮放旋轉' : '點一個塗鴉：拖曳移動・拖右下角圓鈕或滾輪縮放・Shift＋滾輪旋轉'); }
+  syncDoodleEditUI();
+  requestRender();
+}
+function selectDoodleItem(i) {
+  doodleSel = i;
+  if (i != null && state.selected) select(null);
+  updateStickerBar();
+  requestRender();
+}
+// 這一步的調整（沒有就建一個）；key 不一樣＝舊的調整作廢，重新開始
+function editOf(i) {
+  const key = doodleEditKey();
+  let e = state.doodle.edits;
+  if (!e || e.key !== key || !e.items) e = state.doodle.edits = { key, items: {} };
+  return (e.items[i] ||= {});
+}
+function cleanEdit(i) {
+  const e = state.doodle.edits?.items?.[i];
+  if (!e) return;
+  if (!e.dx) delete e.dx; if (!e.dy) delete e.dy; if (!e.dr) delete e.dr; if (!e.ds || e.ds === 1) delete e.ds;
+  if (!e.hidden) delete e.hidden;
+  if (!Object.keys(e).length) delete state.doodle.edits.items[i];
+}
+function syncDoodleEditUI() {
+  const ok = doodleTweakable(), on = doodleEditing(), n = doodleEditCount();
+  const tb = $('#btnDoodleTweak');
+  if (tb) {
+    tb.hidden = !!overlayKind() || state.doodle.preset === 'none';
+    tb.setAttribute('aria-pressed', String(doodleEdit && ok));
+  }
+  const row = $('#doodleTweakInfo');
+  if (row) { row.hidden = !n || !ok; $('#doodleTweakCount').textContent = `已個別調整 ${n} 個`; }
+  const h = $('#panel .panel-head h2');
+  if (state.tab === 'doodle') h.textContent = on ? `${PANE_INFO.doodle[0]}・逐個調整中` : PANE_INFO.doodle[0];
+  $('#app').dataset.doodleEdit = String(on);
+  updateStickerBar();
+}
+// 點：選最上面的那個（畫的順序最後的）；至少 44px 見方的可點範圍
+function doodleHit(p) {
+  if (!lastL || !doodleEditing()) return null;
+  const all = editedDoodles(), k = pxPerCss(), pad = (coarse ? 10 : 4) * k, min = 22 * k;
+  for (let i = all.length - 1; i >= 0; i--) {
+    const it = all[i];
+    if (it.hidden) continue;
+    const { x, y, g } = toLocal(it, p);
+    if (Math.abs(x) <= Math.max(min, g.w / 2 + pad) && Math.abs(y) <= Math.max(min, g.h / 2 + pad)) return i;
+  }
+  return null;
+}
+function drawDoodleEditMarks(ctx, L) {
+  if (!doodleEditing()) { if (doodleSel != null) { doodleSel = null; updateStickerBar(); } return; }
+  const all = editedDoodles(), k = pxPerCss();
+  ctx.save();
+  ctx.setLineDash([4 * k, 4 * k]);
+  ctx.lineWidth = 1.2 * k;
+  all.forEach((it, i) => {
+    if (it.hidden || i === doodleSel) return;
+    const g = stickerGeom(it, L);
+    ctx.save(); ctx.translate(g.cx, g.cy); ctx.rotate(g.rot);
+    ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.strokeRect(-g.w / 2 - 3 * k, -g.h / 2 - 3 * k, g.w + 6 * k, g.h + 6 * k);
+    ctx.lineDashOffset = 4 * k; ctx.strokeStyle = 'rgba(61,48,42,.45)'; ctx.strokeRect(-g.w / 2 - 3 * k, -g.h / 2 - 3 * k, g.w + 6 * k, g.h + 6 * k);
+    ctx.restore();
+  });
+  ctx.restore();
+  const it = all[doodleSel];
+  if (it && !it.hidden) drawSelection(ctx, it, L, true);
+}
+// 拖曳中：單張用「快速預覽」那條路（整張先沖好，塗鴉另一層，每格只重畫那一層）
+const doodleDragOn = () => { if (state.mode === 'single') state.dragging = 'photo'; };
+function doodleDown(p) {
+  if (pointers.size > 2) return;
+  const it = doodleSelItem();
+  if (pointers.size === 2) {
+    if (!it) return;
+    const [a, b] = [...pointers.values()], e = editOf(doodleSel);
+    gesture = { doodle: true, type: 'pinch', d0: dist(a, b) || 1, a0: ang(a, b), m0: mid(a, b), e0: { ...e } };
+    return;
+  }
+  if (it) {
+    if (hitHandle(it, p) === 'rot') {
+      const g = stickerGeom(it, lastL);
+      gesture = { doodle: true, type: 'rot', cx: g.cx, cy: g.cy, d0: Math.hypot(p.x - g.cx, p.y - g.cy) || 1, a0: Math.atan2(p.y - g.cy, p.x - g.cx), e0: { ...editOf(doodleSel) }, size0: it.size };
+      return;
+    }
+  }
+  const i = doodleHit(p);
+  if (i == null) { gesture = null; if (doodleSel != null) selectDoodleItem(null); return; } // 點空白＝取消選取（不拖照片）
+  if (i !== doodleSel) selectDoodleItem(i);
+  gesture = { doodle: true, type: 'move', p0: p, e0: { ...(doodleEdits()?.[i] || {}) }, moved: false };
+}
+function doodleMove(p) {
+  const g = gesture, i = doodleSel;
+  if (i == null || !lastL) return;
+  const W = lastL.pw;
+  if (g.type === 'move' && pointers.size === 1) {
+    const dx = p.x - g.p0.x, dy = p.y - g.p0.y;
+    if (!g.moved && Math.hypot(dx, dy) < 3 * pxPerCss()) return;
+    g.moved = true;
+    const e = editOf(i);
+    e.dx = (g.e0.dx || 0) + dx / W; e.dy = (g.e0.dy || 0) + dy / W;
+  } else if (g.type === 'rot') {
+    const e = editOf(i), r = Math.hypot(p.x - g.cx, p.y - g.cy) / g.d0;
+    e.ds = Math.min(4, Math.max(0.25, (g.e0.ds || 1) * r));
+    e.dr = snapRot((g.e0.dr || 0) + Math.atan2(p.y - g.cy, p.x - g.cx) - g.a0);
+  } else if (g.type === 'pinch' && pointers.size >= 2) {
+    const [a, b] = [...pointers.values()], m = mid(a, b), e = editOf(i);
+    e.ds = Math.min(4, Math.max(0.25, (g.e0.ds || 1) * dist(a, b) / g.d0));
+    e.dr = (g.e0.dr || 0) + ang(a, b) - g.a0;
+    e.dx = (g.e0.dx || 0) + (m.x - g.m0.x) / W; e.dy = (g.e0.dy || 0) + (m.y - g.m0.y) / W;
+  } else return;
+  doodleDragOn();
+  requestRender();
+}
+function doodleUp() {
+  if (gesture.type === 'pinch' && pointers.size === 1 && doodleSel != null) {
+    // 放開一指：剩下那隻手指繼續拖
+    gesture = { doodle: true, type: 'move', p0: [...pointers.values()][0], e0: { ...editOf(doodleSel) }, moved: true };
+    return;
+  }
+  if (pointers.size) return;
+  if (doodleSel != null) cleanEdit(doodleSel);
+  gesture = null;
+  state.dragging = false; // 回到完整品質；一次拖曳＝一步（render 之後 noteChange → commitHistory）
+  syncDoodleEditUI();
+  requestRender();
+}
+function doodleWheel(e) {
+  if (!lastL || !doodleEditing() || doodleSel == null) return false;
+  const p = toCanvas(e);
+  if (doodleHit(p) !== doodleSel) return false;
+  e.preventDefault();
+  const ed = editOf(doodleSel);
+  if (e.shiftKey) ed.dr = snapRot((ed.dr || 0) + (e.deltaY || e.deltaX) * 0.004);
+  else ed.ds = Math.min(4, Math.max(0.25, (ed.ds || 1) * Math.exp(-e.deltaY * 0.0015)));
+  cleanEdit(doodleSel);
+  doodleDragOn();
+  clearTimeout(wheelTimer);
+  wheelTimer = setTimeout(() => { wheelTimer = 0; state.dragging = false; syncDoodleEditUI(); requestRender(); }, 250);
+  requestRender();
+  return true;
+}
+// 同一套裡的圖案、配色（換圖案／換顏色輪流換）
+function packGlyphs(it) {
+  const pk = PACKS[state.doodle.pack] || {};
+  const ids = [...new Set([...Object.keys(pk.small || {}), ...Object.keys(pk.medium || {}), ...Object.keys(pk.large || {})])];
+  return it.kind === 'text' ? ids : ids.filter((id) => STICKERS.some((d) => d.id === id));
+}
+function packColors(it) {
+  const pk = PACKS[state.doodle.pack] || {};
+  if (it.kind === 'text') return pk.colors || [];
+  const def = defOf(it);
+  if (pk.keepColor?.includes(it.id) || !isRecolorable(def)) return [];
+  const list = pk.fixed?.[it.id] || pk.colors || [];
+  return list.filter((c) => !pk.avoid?.[it.id]?.includes(c));
+}
+function syncDoodleBar() {
+  const it = doodleSelItem();
+  if (!it) return;
+  $('#dactGlyph').disabled = packGlyphs(it).length < 2;
+  $('#dactColor').disabled = packColors(it).length < 2;
+  $('#dactColor').title = $('#dactColor').disabled ? '這一套保持原本配色，不換顏色' : '';
+  $('#dactColorDot').style.background = it.color || '#fff';
+  $('#dactReset').disabled = !doodleEdits()?.[doodleSel];
+}
+function doodleAct(act) {
+  const i = doodleSel, it = doodleSelItem();
+  if (act === 'done') { selectDoodleItem(null); return; }
+  if (i == null || !it) return;
+  commitHistory();
+  if (act === 'glyph') {
+    const list = packGlyphs(it), cur = it.kind === 'text' ? it.text : it.id;
+    if (list.length < 2) return;
+    editOf(i).glyph = list[(list.indexOf(cur) + 1) % list.length];
+  } else if (act === 'color') {
+    const list = packColors(it);
+    if (list.length < 2) { toast('這個圖案不能換顏色'); return; }
+    const k = list.findIndex((c) => c.toLowerCase() === (it.color || '').toLowerCase());
+    editOf(i).color = list[(k + 1) % list.length];
+  } else if (act === 'hide') {
+    editOf(i).hidden = true;
+    doodleSel = null;
+    toast('已刪除這個圖案', { label: '復原', run: undo });
+  } else if (act === 'reset') {
+    if (state.doodle.edits?.items) delete state.doodle.edits.items[i];
+  }
+  commitHistory();
+  syncDoodleEditUI();
+  requestRender();
+}
+// 換款式／重新洗牌／改數量／改排列：會產生全新的一組 → 有個別調整就先確認（之後可以復原）
+function guardRegen(run) {
+  const n = doodleEditCount();
+  if (!n) { doRegen(run, false); return; }
+  pendingRegen = run;
+  $('#regenText').textContent = `重新產生會清掉你個別調整過的 ${n} 個圖案。`;
+  $('#regenDialog').showModal();
+}
+function doRegen(run, hadEdits) {
+  if (hadEdits) commitHistory();
+  state.doodle.edits = null; doodleSel = null;
+  run();
+  syncDoodleEditUI();
+  if (hadEdits) { requestRender(); commitHistory(); toast('已重新產生', { label: '復原', run: undo }); }
+}
 
 // ---------------------------------------------------------------- loading photos
 async function loadFile(file, fresh = false) {
@@ -1559,13 +1832,14 @@ function beginNewWork() {
   lastWork = {
     mode: m, orig: state.orig, full: state.full, rotation: state.rotation, photoDate: state.photoDate, photos: state.four.photos.slice(),
     stickers: state.stickers, stash: { ...state.stash }, crop: state.frame.crop, cut: state.frame.cut, ratio: state.frame.ratio,
-    adj: state.adj, seed: state.doodle.seed, dateValue: state.date.value, history: histories[m], clean: cleanSnap,
+    adj: state.adj, seed: state.doodle.seed, doodleEdits: state.doodle.edits || null, dateValue: state.date.value, history: histories[m], clean: cleanSnap,
     cropCell: state.cropCell, filmCell: state.filmCell,
   };
   state.stickers = []; state.stash = { single: [], four: [] }; state.selected = null; tapeEditUid = null;
   state.frame.crop = XF0(); state.frame.cut = null; state.frame.ratio = 0; state.rotation = 0;
   state.adj = defaultAdj(state.preset);
   state.doodle.seed = 1 + Math.floor(Math.random() * 99999);
+  state.doodle.edits = null; doodleSel = null;
   state.cropCell = 0; state.filmCell = -1;
   if (m === 'four') state.four.photos = [null, null, null, null];
   histories[m] = newHistory(); history = histories[m];
@@ -1609,7 +1883,7 @@ function restoreLastWork() {
   }
   Object.assign(state, { stickers: w.stickers, stash: w.stash, adj: w.adj, cropCell: w.cropCell, filmCell: w.filmCell, selected: null });
   Object.assign(state.frame, { crop: w.crop, cut: w.cut, ratio: w.ratio });
-  state.doodle.seed = w.seed; state.date.value = w.dateValue;
+  state.doodle.seed = w.seed; state.doodle.edits = w.doodleEdits || null; state.date.value = w.dateValue;
   histories[w.mode] = w.history; history = w.history;
   if (w.mode === 'single') buildSources(); else { refreshFourSlots(); refreshPresetThumbs(); refreshDoodleThumbs(); }
   afterNewWork(); syncDateUI(); syncDoodleUI();
@@ -1746,6 +2020,10 @@ function setMode(m, initial = false) {
     state.stash[state.mode] = state.stickers;
     state.stickers = state.stash[m] || [];
     state.selected = null;
+    // 個別調整：單張、四格各自存（key 也含模式，保險）
+    doodleEditStash[state.mode] = state.doodle.edits || null;
+    state.doodle.edits = doodleEditStash[m] || null;
+    doodleSel = null;
   }
   state.mode = m;
   $('#app').dataset.mode = m;
@@ -1824,6 +2102,7 @@ function setTab(t) {
   if (!PANES.includes(t)) t = 'film';
   const w = winOf(t), el = $(WINS[w].id);
   if (w === 'tool') state.tool = t; else state.tab = t;
+  if (w === 'main' && t !== 'doodle') setDoodleEdit(false, true);
   el.querySelectorAll('.pane').forEach((p) => { p.hidden = p.dataset.pane !== t; });
   const [title, hint] = PANE_INFO[t];
   el.querySelector('.panel-head h2').textContent = title;
@@ -1921,6 +2200,7 @@ function setPanel(open, w = 'main') {
   $('#app').dataset[WINS[w].attr] = open ? 'open' : 'closed';
   // 手機一次只開一個（底部面板）
   if (open && isPhone()) $('#app').dataset[WINS[w === 'main' ? 'tool' : 'main'].attr] = 'closed';
+  if (!isOpen('main')) setDoodleEdit(false, true); // 關掉塗鴉框面板（或手機換到文具抽屜）＝結束逐個調整
   markSelected();
   if (open) { placeWin(w); raiseWin(w); if (w === 'tool' && state.tool === 'glue') renderLayers(); if (w === 'tool' && state.tool === 'tape') buildTapeUI(); if (w === 'tool' && state.tool === 'paper') buildColorPaperUI(); }
   $(WINS[w].id).dataset.min = 'false';
@@ -2313,7 +2593,7 @@ function buildDoodlePane() {
     for (const item of list) {
       const btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'chip'; btn.dataset.id = item[0]; btn.textContent = item[1];
-      btn.addEventListener('click', () => { state.doodle[key] = item[0]; syncDoodleUI(); requestRender(); savePrefs(); });
+      btn.addEventListener('click', () => { if (state.doodle[key] === item[0]) return; guardRegen(() => { state.doodle[key] = item[0]; syncDoodleUI(); requestRender(); savePrefs(); }); });
       el.append(btn);
     }
   };
@@ -2323,9 +2603,12 @@ function buildDoodlePane() {
     b.type = 'button'; b.className = 'chip'; b.dataset.id = id; b.textContent = name;
     b.setAttribute('role', 'radio');
     b.addEventListener('click', () => {
-      state.doodle.count = amountOf(id);
-      state.doodle.countTouched = true;
-      syncDoodleUI(); requestRender(); savePrefs();
+      if (state.doodle.count === amountOf(id)) return;
+      guardRegen(() => {
+        state.doodle.count = amountOf(id);
+        state.doodle.countTouched = true;
+        syncDoodleUI(); requestRender(); savePrefs();
+      });
     });
     $('#doodleAmounts').append(b);
   }
@@ -2334,18 +2617,35 @@ function buildDoodlePane() {
   $('#doodleSpacing').addEventListener('input', (e) => { state.doodle.spacing = +e.target.value / 100; syncDoodleUI(); requestRender(); savePrefs(); });
   const stepCount = (d) => {
     const [mn, mx] = countRange();
-    state.doodle.count = Math.min(mx, Math.max(mn, state.doodle.count + (overlayKind() ? Math.sign(d) : d)));
-    state.doodle.countTouched = true;
-    syncDoodleUI(); requestRender(); savePrefs();
+    const n = Math.min(mx, Math.max(mn, state.doodle.count + (overlayKind() ? Math.sign(d) : d)));
+    if (n === state.doodle.count) return;
+    guardRegen(() => {
+      state.doodle.count = n;
+      state.doodle.countTouched = true;
+      syncDoodleUI(); requestRender(); savePrefs();
+    });
   };
   $('#doodleLess').addEventListener('click', () => stepCount(-2));
   $('#doodleMore').addEventListener('click', () => stepCount(2));
   $('#doodleGlow').addEventListener('input', (e) => { state.doodle.glow = +e.target.value / 100; syncDoodleUI(); requestRender(); savePrefs(); });
-  $('#btnDoodleShuffle').addEventListener('click', () => {
+  $('#btnDoodleShuffle').addEventListener('click', () => guardRegen(() => {
     state.doodle.seed = 1 + Math.floor(Math.random() * 99999);
     requestRenderSoon();
     refreshDoodleThumbs();
+  }));
+  $('#btnDoodleTweak').addEventListener('click', () => setDoodleEdit(!doodleEdit));
+  $('#btnDoodleRestoreAll').addEventListener('click', () => {
+    const n = doodleEditCount();
+    if (!n) return;
+    commitHistory();
+    state.doodle.edits = null; doodleSel = null;
+    syncDoodleEditUI(); requestRender(); commitHistory();
+    toast(`已恢復 ${n} 個圖案`, { label: '復原', run: undo });
   });
+  $('#btnRegenCancel').addEventListener('click', () => { pendingRegen = null; $('#regenDialog').close(); });
+  $('#btnRegenOk').addEventListener('click', () => { const run = pendingRegen; pendingRegen = null; $('#regenDialog').close(); if (run) doRegen(run, true); });
+  $('#regenDialog').addEventListener('close', () => { pendingRegen = null; });
+  $('#doodleBar').addEventListener('click', (e) => { const b = e.target.closest('button[data-dact]'); if (b) doodleAct(b.dataset.dact); });
   $('#btnDoodleEdit').addEventListener('click', () => {
     if (!hasContent()) { toast('先選照片'); return; }
     const items = doodleItems();
@@ -2371,6 +2671,8 @@ function amountOf(id) {
   return Math.min(mx, Math.max(mn, v));
 }
 function selectDoodle(id) {
+  if (id !== state.doodle.preset && doodleEditCount()) { guardRegen(() => selectDoodle(id)); return; }
+  if (id !== state.doodle.preset) state.doodle.edits = null;
   const p = DOODLE_PRESETS.find((x) => x.id === id);
   state.doodle.preset = id;
   state.doodle.glow = null; // 換款式時光暈回到這一款的預設
@@ -2397,6 +2699,7 @@ async function ensureKao() {
 
 function syncDoodleUI() {
   const d = state.doodle;
+  queueMicrotask(syncDoodleEditUI);
   $$('#doodleList .card, #doodleCute .card').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === d.preset)));
   $('#doodleOpts').hidden = d.preset === 'none';
   // 整體畫面款式：沒有排列、風格包、光暈、轉成貼圖；數量是圖案多少
@@ -3587,7 +3890,7 @@ function applySnapshot(snap, keys) {
   const has = (k) => keys.includes(k) && k in snap.parts;
   if (has('preset')) state.preset = get('preset');
   if (has('adj')) state.adj = get('adj');
-  if (has('doodle')) state.doodle = get('doodle');
+  if (has('doodle')) { state.doodle = get('doodle'); if (!('edits' in state.doodle)) state.doodle.edits = null; }
   if (has('date')) state.date = get('date');
   if (has('glow')) state.glow = get('glow');
   if (has('stickers')) state.stickers = get('stickers').map((st) => {
@@ -3613,6 +3916,7 @@ function applySnapshot(snap, keys) {
     }
   }
   state.selected = null;
+  if (doodleSel != null && !editedDoodles()[doodleSel]) doodleSel = null;
   tapeEditUid = null; if (state.tool === 'tape') buildTapeUI(); // 復原後膠帶面板回到「貼新的」
   doodleCache.key = ''; cellCache.clear(); resetPhotoCache();
   syncPresetCards();
@@ -3852,6 +4156,7 @@ function placeRail() {
   if (rail.parentElement !== dock) dock.prepend(rail);
   const home = deskMQ.matches ? stage : row;
   if (bar.parentElement !== home) home.append(bar);
+  if ($('#doodleBar').parentElement !== home) home.append($('#doodleBar'));
   if (dock.parentElement !== home) home.append(dock);
   fitView();
 }

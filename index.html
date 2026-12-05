@@ -145,6 +145,16 @@
         </div>
         <div class="swatches small" id="stickerColors" role="radiogroup" aria-label="貼圖顏色" hidden></div>
       </div>
+      <!-- v14：塗鴉框逐個調整，選中一個塗鴉時的動作列 -->
+      <div class="sticker-bar doodle-bar" id="doodleBar" hidden>
+        <div class="sticker-actions">
+          <button type="button" data-dact="glyph" id="dactGlyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 9.4C5.6 6 8.6 3.9 12.1 4C15 4.1 17.4 5.7 18.6 8.2M19.4 14.6C18.4 18 15.4 20.1 11.9 20C9 19.9 6.6 18.3 5.4 15.8"/><path d="M18.9 4.3L18.7 8.4L14.7 8.1M5.1 19.7L5.3 15.6L9.3 15.9"/></svg><span>換圖案</span></button>
+          <button type="button" data-dact="color" id="dactColor"><span class="color-dot" id="dactColorDot"></span><span>換顏色</span></button>
+          <button type="button" data-dact="hide" class="danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.9 7.1C9.6 6.9 14.4 6.9 19.1 7.1M9.9 6.9V4.5L14.1 4.4V6.9M6.9 7.2L8.1 19.9L15.9 20L17.1 7.2"/></svg><span>刪除</span></button>
+          <button type="button" data-dact="reset" id="dactReset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.2 12.2C5.1 8.3 8.2 5.1 12.1 5.1C15.9 5.1 19 8.2 18.9 12.1C18.8 15.9 15.7 18.9 11.9 18.9C9.9 18.9 8.2 18.1 6.9 16.8"/><path d="M4.4 7.9L5.2 12.3L9.3 10.8"/></svg><span>還原這個</span></button>
+          <button type="button" data-dact="done" class="ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.6L9.4 17.1L19.1 7.3"/></svg><span>完成</span></button>
+        </div>
+      </div>
 
       <!-- 快速創作：漂浮文具工具列（按鈕由 app.js 依使用者的順序產生） -->
       <div class="stationery-dock">
@@ -188,6 +198,10 @@
         <section class="pane" data-pane="doodle" role="tabpanel" hidden>
           <!-- 選了款式之後的調整（放在最上面，不用捲下去找） -->
           <div class="doodle-opts" id="doodleOpts" hidden>
+            <div class="sub doodle-tweak">
+              <button class="chip" type="button" id="btnDoodleTweak" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.6 4.6L19.4 8.4L8.6 19.2L4.2 19.8L4.8 15.4Z"/><path d="M13.4 6.8L17.2 10.6"/></svg>逐個調整</button>
+              <span class="doodle-tweak-info" id="doodleTweakInfo" hidden><span id="doodleTweakCount">已個別調整 0 個</span>・<button class="link-btn" type="button" id="btnDoodleRestoreAll">全部恢復</button></span>
+            </div>
             <div class="count-row">
               <span class="s-label">圖案數量</span>
               <div class="chips count-presets" id="doodleAmounts" role="radiogroup" aria-label="圖案數量"></div>
@@ -522,6 +536,18 @@
       <button class="ghost-btn" type="button" id="btnClearAll" data-dirty>全部清除，重來<small>清掉貼圖、膠帶、裁切和調色（塗鴉框、相框款式保留）</small></button>
       <button class="ghost-btn" type="button" id="btnNewSave" data-dirty>先儲存</button>
       <button class="ghost-btn" type="button" id="btnNewCancel">取消</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- v14：重新產生塗鴉框前確認（有個別調整時） -->
+<dialog class="sheet" id="regenDialog" aria-labelledby="regenTitle">
+  <div class="sheet-body">
+    <h2 id="regenTitle">重新產生塗鴉？</h2>
+    <p id="regenText">重新產生會清掉你個別調整過的圖案。</p>
+    <div class="sheet-actions stack">
+      <button class="primary-btn" type="button" id="btnRegenOk">重新產生</button>
+      <button class="ghost-btn" type="button" id="btnRegenCancel">取消</button>
     </div>
   </div>
 </dialog>
