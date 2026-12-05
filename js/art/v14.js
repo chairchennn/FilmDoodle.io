@@ -126,7 +126,7 @@ const PT = [
   ['pt_pear', '洋梨布片', '#A6B58A', { shapes: [S([[50, 18], [60, 28], [62, 42], [74, 56], [76, 74], [64, 88], [36, 88], [24, 74], [26, 56], [38, 42], [40, 28]])], lines: [Ln([[50, 20], [53, 6]])] }],
   ['pt_flower', '鈕扣花', '#E9D79A', { shapes: [S(scallop(50, 50, 40, 30, 6))], lines: [Ln([[44, 44], [56, 56]]), Ln([[56, 44], [44, 56]])], holes: [[44, 44], [56, 44], [44, 56], [56, 56]] }],
   ['pt_pocket', '口袋', '#9CB9D0', { shapes: [S([[14, 14], [86, 14], [86, 62], [68, 86], [32, 86], [14, 62]], 'M', { sharp: 1 })], lines: [Ln([[18, 28], [82, 28]], { sharp: 1 })] }],
-  ['pt_house', '小房子', '#CB8875', { shapes: [S([[50, 10], [88, 44], [80, 44], [80, 88], [20, 88], [20, 44], [12, 44]], 'M', { sharp: 1 })], lines: [] }],
+  ['pt_house', '小房子', '#CB8875', { shapes: [S([[50, 10], [88, 44], [80, 44], [80, 88], [20, 88], [20, 44], [12, 44]], 'M', { sharp: 1 })], lines: [], fab: [2, 3] }] // 只用點點／燈芯絨，不要像格子窗,
   ['pt_leaf', '葉片布', '#A6B58A', { shapes: [S([[50, 8], [70, 26], [78, 50], [66, 76], [50, 92], [34, 76], [22, 50], [30, 26]])], lines: [Ln([[50, 16], [50, 86]])] }],
   ['pt_cloud', '雲朵布', '#9CB9D0', { shapes: [S([[14, 66], [11, 50], [25, 39], [36, 41], [42, 25], [60, 20], [72, 32], [86, 37], [90, 53], [82, 67], [50, 70]])], lines: [] }],
   ['pt_star', '四角星', '#E9D79A', { shapes: [S([[50, 6], [62, 38], [94, 50], [62, 62], [50, 94], [38, 62], [6, 50], [38, 38]], 'M', { sharp: 1 })], lines: [] }],
@@ -154,6 +154,9 @@ const B = [
     hatch: [[[32, 56], [72, 54], [72, 62], [32, 64]]] })],
   ['bl_pin', '晾衣夾', BL({ lines: [Ln([[40, 10], [52, 10], [56, 90], [46, 90]], { closed: true, sharp: 1 }), Ln(E(49, 56, 7, 7, 8), { closed: true })],
     hatch: [[[42, 10], [52, 10], [53, 40], [43, 40]]] })],
+  ['bl_pencil', '鉛筆', BL({ lines: [Ln([[30, 82], [26, 90], [36, 86]], { sharp: 1 }), Ln([[30, 82], [70, 20], [80, 26], [36, 86]], { sharp: 1 }), Ln([[64, 16], [70, 20]], { sharp: 1 })],
+    hatch: [[[66, 26], [76, 32], [80, 26], [70, 20]]] })],
+  ['bl_button', '鈕扣', BL({ lines: [Ln(E(50, 50, 30, 28, 12), { closed: true }), Ln(E(50, 50, 22, 20, 10), { closed: true })], dots: [[43, 44], [57, 44], [43, 57], [57, 57]] })],
 ].map(([id, name, m]) => def(id, name, 'v14blue', 'v14blue', '#2F4FA0', m));
 
 export const ART_V14 = [...WC, ...PT, ...B];
@@ -167,15 +170,15 @@ function drawWatercolor(ctx, d, color, seed) {
     const c = res(s.c), deep = mix(c, '#4A5A48', 0.28);
     let P = wob(sample(s), U * (0.22 + r() * 0.18), noise1(seed * 31 + si * 7));
     // 約 30%：一處水滲出的小凸起
-    if (r() < 0.3) {
+    if (r() < 0.6) { // 至少 40% 物件有滲出（物件常有多個色塊）
       const k = floor(r() * P.length), [cx, cy] = cen(P);
       P = P.map((p, i) => { const dd = min(abs(i - k), P.length - abs(i - k)), w = Math.exp(-(dd * dd) / 6) * U * 0.6; const a = atan2(p[1] - cy, p[0] - cx); return [p[0] + cos(a) * w, p[1] + sin(a) * w]; });
     }
     const path = pathOf(P), [cx, cy] = cen(P);
     ctx.save();
     // 底：一層很淡的紙白（在照片上也透得出水彩色）
-    ctx.globalAlpha = ga * 0.32; ctx.fillStyle = '#FBF8F0'; ctx.fill(path);
-    ctx.globalAlpha = ga * (0.5 + r() * 0.08); ctx.fillStyle = c; ctx.fill(path);
+    ctx.globalAlpha = ga * 0.15; ctx.fillStyle = '#FBF8F0'; ctx.fill(path);
+    ctx.globalAlpha = ga * (0.6 + r() * 0.1); ctx.fillStyle = c; ctx.fill(path);
     ctx.clip(path);
     // 內部不均：2–3 個低頻斑塊（明暗差 8–15%）
     const R = max(...P.map((p) => hypot(p[0] - cx, p[1] - cy)));
@@ -187,8 +190,8 @@ function drawWatercolor(ctx, d, color, seed) {
     }
     // 邊緣積色（只在形內）
     ctx.strokeStyle = deep; ctx.lineJoin = 'round';
-    ctx.globalAlpha = ga * 0.16; ctx.lineWidth = U * 1.4; ctx.stroke(path);
-    ctx.globalAlpha = ga * 0.42; ctx.lineWidth = U * 0.5; ctx.stroke(path);
+    ctx.globalAlpha = ga * 0.4; ctx.lineWidth = U * 1.6; ctx.stroke(path); // 形內 0.8% S 積色
+    ctx.globalAlpha = ga * 0.35; ctx.lineWidth = U * 0.55; ctx.stroke(path);
     ctx.restore();
     // 乾後疊色：偏移 0.5–1% S、只蓋 60–80%
     const oa = r() * PI * 2, om = U * (0.5 + r() * 0.5), sc = 0.62 + r() * 0.16, ax = cx + (r() - 0.5) * R * 0.3, ay = cy + (r() - 0.5) * R * 0.3;
@@ -263,7 +266,7 @@ function stitches(ctx, P, closed, r, col, partial) {
   const segs = []; for (let i = 1; i < P.length + (closed ? 1 : 0); i++) segs.push([P[i - 1], P[i % P.length]]);
   let total = 0; for (const [a, b] of segs) total += hypot(b[0] - a[0], b[1] - a[1]);
   const stop = partial ? total * (0.45 + r() * 0.2) : total;
-  ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = U * 0.26; ctx.lineCap = 'round';
+  ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = U * (0.32 + r() * 0.03); ctx.lineCap = 'round';
   let pos = 0, on = true, want = U * 0.9, acc = 0, last = null;
   ctx.beginPath();
   for (const [a, b] of segs) {
@@ -285,7 +288,7 @@ function stitches(ctx, P, closed, r, col, partial) {
   ctx.restore();
 }
 function drawPatch(ctx, d, color, seed) {
-  const r = rng(seed * 11 + 5), ga = ctx.globalAlpha, m = d.m, kind = floor(r() * 5);
+  const r = rng(seed * 11 + 5), ga = ctx.globalAlpha, m = d.m, kind0 = floor(r() * 5), kind = m.fab ? m.fab[kind0 % m.fab.length] : kind0;
   const thread = lum(color) < 0.62 ? IVORY : CHAR;
   const curl = r() < 0.2, partialAt = r() < 0.25 ? floor(r() * m.shapes.length) : -1;
   m.shapes.forEach((s, si) => {
@@ -349,7 +352,7 @@ function cutPaper(pts, r) {
 }
 function marker(ctx, P, r, nz, ga) {
   // 每段 alpha 0.6–1.0；15% 長度乾筆斷白
-  const lw = U * (0.48 + r() * 0.12);
+  const lw = U * (0.85 + r() * 0.3);
   ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   let acc = 0;
   for (let i = 1; i < P.length; i++) {
@@ -362,16 +365,16 @@ function marker(ctx, P, r, nz, ga) {
   ctx.fillStyle = BLUE; ctx.globalAlpha = ga * 0.95;
   for (const p of [P[0], P[P.length - 1]]) { ctx.beginPath(); ctx.arc(p[0], p[1], lw * 0.6, 0, PI * 2); ctx.fill(); }
   // 乾筆：沿線方向 2–4 條細縫
-  acc = 0; let dry = false;
+  acc = 0; let dry = r() < 0.15;
   ctx.lineCap = 'butt';
   for (let i = 1; i < P.length; i++) {
     const a = P[i - 1], b = P[i], L = hypot(b[0] - a[0], b[1] - a[1]);
-    acc += L; if (acc > U * 2.5) { acc = 0; dry = r() < 0.15; }
+    acc += L; if (acc > U * 1.5) { acc = 0; dry = r() < 0.15; } // 約 15% 線長
     if (!dry || L < 1e-3) continue;
     const nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L;
-    for (let k = 0, m = 2 + floor(r() * 3); k < m; k++) {
+    for (let k = 0, m = 3 + floor(r() * 2); k < m; k++) {
       const o = (r() - 0.5) * lw * 0.7;
-      ctx.strokeStyle = r() < 0.5 ? PAPER : BLUE2; ctx.globalAlpha = ga * (0.55 + r() * 0.35); ctx.lineWidth = U * 0.1;
+      ctx.strokeStyle = r() < 0.75 ? PAPER : BLUE2; ctx.globalAlpha = ga * (0.55 + r() * 0.35); ctx.lineWidth = U * 0.18;
       ctx.beginPath(); ctx.moveTo(a[0] + nx * o, a[1] + ny * o); ctx.lineTo(b[0] + nx * o, b[1] + ny * o); ctx.stroke();
     }
   }
@@ -438,7 +441,7 @@ export const PACKS_V14 = {
     name: '藍墨剪貼', glow: 0, noGlow: true, lw: 0.0034, maxRot: 0.26, inside: true,
     sizes: { small: [0.11, 0.12], medium: [0.115, 0.13], large: [0.125, 0.14] },
     keepColor: B.map((d) => d.id),
-    small: ids(B), medium: ids(B), large: ids(B), max: Object.fromEntries(B.map((d) => [d.id, 2])),
+    small: ids(B), medium: ids(B), large: ids(B), max: Object.fromEntries(B.map((d) => [d.id, 1])), // 13 種、最多 13 個：不重複
   },
 };
 export const PRESETS_V14 = [
