@@ -23,7 +23,8 @@
 <link rel="stylesheet" href="style.css">
 <script type="module" src="js/app.js"></script>
 </head>
-<body>
+<body class="booting">
+<div class="boot" id="boot" role="status" aria-label="載入中"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20.6 6.9L22.4 15.4L30.9 11.6L25.4 19.4L34.6 22.2L25.1 23.6L29.3 32L21.6 27L18.8 35.6L17.2 26.5L8.6 30.7L13.9 23L5.2 20.2L14.8 18.6L10.5 10.4L18.1 15.4Z"/></svg><span>載入中…</span></div>
 <div class="app" id="app" data-has-photo="false" data-mode="single">
 
   <header class="topbar">
@@ -337,9 +338,11 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><path d="M8.5 8.5L20 18M8.5 15.5L20 6"/></svg><span id="cutCellLabel">剪第 1 格</span></button>
             <button class="chip" type="button" id="btnUploadSticker">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16.1L12.1 5.1M7.1 9.9L12 5L16.9 10.1M4.9 19.1C9.6 18.9 14.4 18.9 19.1 19.1"/></svg>匯入圖片來剪</button>
+            <button class="chip" type="button" id="btnCutPaper">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6.2L16.8 4.6L18.9 18.2L7 19.8Z"/><path d="M14.6 4.9L16.9 4.6L17.2 7Z"/><path d="M8.6 16.6l2.6-1.2M11.9 14.9l2.6-1.2"/></svg>剪色紙</button>
             <button class="chip" type="button" id="btnCutClear" hidden>恢復方形照片</button>
           </div>
-          <p class="note" id="cutHint">手繪一圈或一點一點點出形狀，剪好變成貼圖；剪照片也可以直接貼在手帳紙上。</p>
+          <p class="note" id="cutHint">手繪一圈或一點一點點出形狀，剪好變成貼圖；剪照片也可以直接貼在手帳紙上。「剪色紙」會打開色紙，選顏色和形狀剪一片。</p>
           <h3 class="win-sub">剪過的</h3>
           <div class="sticker-grid cut-history" id="cutHistory"></div>
           <p class="note">剪過的只保留在這次打開的頁面；照片只在你的裝置上處理，不會上傳。 <button class="link-btn inline" type="button" id="btnAbout2">關於 FilmDoodle</button></p>

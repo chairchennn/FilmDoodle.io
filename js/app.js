@@ -905,15 +905,20 @@ function cellFocus(k0, aw, ah) {
   return { z, cx: (c.x + c.w / 2) * kv, cy: (c.y + c.h / 2) * kv };
 }
 // 工作畫面縮放：50%–300%（只是看的大小，不影響匯出）
-function setZoom(z, keepCenter = true) {
-  const st = $('#viewport'), cx = st.scrollLeft + st.clientWidth / 2, cy = st.scrollTop + st.clientHeight / 2, k0 = state.zoom || 1;
+// 縮放中心固定在畫面正中間：記住「畫面中心對到照片的哪個比例位置」，縮放後把同一點捲回正中間
+// （照片比畫面小時 margin:auto 會自動置中；舊寫法沒扣掉 margin，所以放大後會偏一邊）
+function setZoom(z) {
+  const st = $('#viewport'), vr = st.getBoundingClientRect(), r0 = view.getBoundingClientRect();
+  const fx = r0.width ? Math.min(1, Math.max(0, (vr.left + st.clientWidth / 2 - r0.left) / r0.width)) : 0.5;
+  const fy = r0.height ? Math.min(1, Math.max(0, (vr.top + st.clientHeight / 2 - r0.top) / r0.height)) : 0.5;
   state.zoom = Math.min(3, Math.max(0.5, Math.round(z * 20) / 20));
   fitView();
-  if (keepCenter) { const r = state.zoom / k0; st.scrollLeft = cx * r - st.clientWidth / 2; st.scrollTop = cy * r - st.clientHeight / 2; }
+  st.scrollLeft = fx * view.offsetWidth - st.clientWidth / 2;
+  st.scrollTop = fy * view.offsetHeight - st.clientHeight / 2;
 }
 $('#btnZoomIn').addEventListener('click', () => setZoom((state.zoom || 1) * 1.25));
 $('#btnZoomOutBtn').addEventListener('click', () => setZoom((state.zoom || 1) / 1.25));
-$('#zoomOut').addEventListener('click', () => setZoom(1, false));
+$('#zoomOut').addEventListener('click', () => setZoom(1));
 $('#stage').addEventListener('wheel', (e) => {
   if (!(e.ctrlKey || e.metaKey)) return; // Ctrl／⌘＋滾輪（觸控板捏合）縮放工作畫面
   e.preventDefault();
@@ -1690,7 +1695,7 @@ function refreshFourSlots() {
 function syncFourUI() {
   $$('#fourLayouts .chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === state.four.layout)));
   $('#app').dataset.layout = state.four.layout; // 手機：縮放鈕只在四格長條出現
-  if (isPhone() && (state.mode !== 'four' || state.four.layout !== 'strip') && (state.zoom || 1) !== 1) setZoom(1, false);
+  if (isPhone() && (state.mode !== 'four' || state.four.layout !== 'strip') && (state.zoom || 1) !== 1) setZoom(1);
   syncPaperUI();
 }
 function buildFourUI() {
@@ -1909,6 +1914,7 @@ function raiseWin(w) {
   $(WINS[w === 'main' ? 'tool' : 'main'].id).style.zIndex = 20;
 }
 for (const w of Object.keys(WINS)) $(WINS[w].id).addEventListener('pointerdown', () => raiseWin(w), true);
+$('#btnCutPaper')?.addEventListener('click', () => togglePane('paper'));
 function togglePane(t) {
   const w = winOf(t), cur = w === 'tool' ? state.tool : state.tab;
   if (t === cur && isOpen(w)) {
@@ -3902,6 +3908,9 @@ function init() {
   refreshFrameThumbs();
   refreshDoodleThumbs();
   drawDeco();
+  // 版面排好、字型載入後才拿掉載入畫面（避免一開始看到歪掉的版面）
+  const unboot = () => requestAnimationFrame(() => { document.body.classList.remove('booting'); $('#boot')?.remove(); });
+  Promise.race([document.fonts?.ready || Promise.resolve(), new Promise((r) => setTimeout(r, 1500))]).then(unboot);
   const ro = new ResizeObserver(() => { fitView(); drawDeco(); });
   ro.observe($('#stage'));
   document.fonts?.addEventListener?.('loadingdone', () => { fontsVersion++; if (usesText() || state.stickers.some((s) => s.kind === 'text')) requestRender(); });
