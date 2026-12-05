@@ -2177,11 +2177,11 @@ details.cute-group summary { color: var(--ink-2); }
   #paperColors .swatch, #tapeCustomBase .swatch, #tapeCustomInk .swatch { width: 44px; height: 44px; }
 }
 
-/* v14 開頭載入：版面還沒排好前先蓋住，只顯示一顆會轉的星星（JS 沒跑也會在 6 秒後自動拿掉） */
+/* v14 開頭載入：版面還沒排好前先蓋住，只顯示一顆會轉的星星（JS 沒跑也會在 10 秒後自動拿掉） */
 .boot { position: fixed; inset: 0; z-index: 9999; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
   background: #f4eedf; color: #8a5a48; font: 500 14px/1.4 "Chiron GoRound TC", system-ui, sans-serif; }
-.booting .boot { display: flex; animation: bootOut .3s ease 6s forwards; }
-.booting .app { visibility: hidden; animation: bootIn 0s linear 6s forwards; }
+.booting .boot { display: flex; animation: bootOut .3s ease 10s forwards; }
+.booting .app { visibility: hidden; animation: bootIn 0s linear 10s forwards; }
 .boot svg { width: 44px; height: 44px; fill: #e9d79a; stroke: #b4644f; stroke-width: 1.6; stroke-linejoin: round; animation: bootSpin 1.4s ease-in-out infinite; }
 @keyframes bootSpin { 0% { transform: rotate(0) scale(1); } 50% { transform: rotate(40deg) scale(1.12); } 100% { transform: rotate(72deg) scale(1); } }
 @keyframes bootOut { to { opacity: 0; visibility: hidden; } }
