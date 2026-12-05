@@ -67,6 +67,18 @@ const pathOf = (P, close = true) => { const p = new Path2D(); P.forEach(([x, y],
 const hexRgb = (h) => { const v = parseInt(h.slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
 const mix = (a, b, t) => { const A = hexRgb(a), B = hexRgb(b); return '#' + A.map((x, i) => Math.round(x + (B[i] - x) * t).toString(16).padStart(2, '0')).join(''); };
 const rgba = (h, a) => { const [r, g, b] = hexRgb(h); return `rgba(${r},${g},${b},${a})`; };
+const satur = (h, k = 1.13) => { const c = hexRgb(h), g = (c[0] + c[1] + c[2]) / 3; return '#' + c.map((x) => max(0, min(255, Math.round(g + (x - g) * k))).toString(16).padStart(2, '0')).join(''); };
+// 物件底下照片的平均亮度（讀 canvas；讀不到就當亮處）
+function bgLum(ctx) {
+  try {
+    const m = ctx.getTransform(), x = m.e + m.a * 50 + m.c * 50, y = m.f + m.b * 50 + m.d * 50, k = hypot(m.a, m.b) * 40;
+    const x0 = max(0, floor(x - k)), y0 = max(0, floor(y - k)), w = min(ctx.canvas.width - x0, floor(k * 2)), h = min(ctx.canvas.height - y0, floor(k * 2));
+    if (w < 2 || h < 2) return 1;
+    const d = ctx.getImageData(x0, y0, w, h).data; let s = 0, n = 0;
+    for (let i = 0; i < d.length; i += 16) { s += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255; n++; }
+    return s / n;
+  } catch (e) { return 1; }
+}
 const lum = (h) => { const [r, g, b] = hexRgb(h); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
 
 // 顆粒（1–2 px 粒）：圖案用固定在螢幕像素上的雜訊
@@ -139,11 +151,11 @@ const BL = (o = {}) => ({ shapes: (o.hatch || []).map((p) => S(sh(p))), lines: (
 const B = [
   ['bl_mug', '馬克杯', BL({ lines: [Ln([[28, 32], [64, 32], [64, 70], [58, 78], [34, 78], [28, 70]], { closed: true, sharp: 1 }), Ln([[64, 42], [78, 44], [78, 60], [64, 64]]), Ln([[40, 25], [36, 18], [41, 10]]), Ln([[53, 25], [49, 18], [54, 10]])],
     hatch: [[[28, 46], [64, 46], [64, 58], [28, 58]]] })],
-  ['bl_clip', '迴紋針', BL({ lines: [Ln([[38, 70], [38, 24], [46, 14], [56, 14], [64, 24], [64, 76], [56, 88], [46, 88], [42, 78], [42, 34], [51, 28], [56, 34], [56, 68]])] })],
-  ['bl_yarn', '毛線球', BL({ lines: [Ln(E(46, 48, 26, 25, 12), { closed: true }), Ln([[26, 36], [44, 28], [64, 34]]), Ln([[22, 50], [44, 40], [70, 46]]), Ln([[26, 64], [48, 54], [70, 60]]), Ln([[64, 70], [76, 78], [70, 86], [86, 90]])] })],
+  ['bl_clip', '迴紋針', BL({ lines: [Ln([[35, 74], [35, 40], [42, 32], [58, 32], [65, 40], [65, 82], [56, 92], [23, 92], [14, 82], [14, 16], [23, 7], [77, 7], [86, 16], [86, 66]])] })],
+  ['bl_yarn', '毛線球', BL({ lines: [Ln(E(50, 50, 36, 35, 12), { closed: true }), Ln([[24, 30], [46, 24], [72, 30]]), Ln([[18, 52], [48, 44], [84, 50]]), Ln([[24, 72], [50, 66], [76, 72]])] })],
   ['bl_sock', '單隻襪子', BL({ lines: [Ln([[36, 14], [60, 14], [60, 54], [74, 64], [80, 76], [70, 86], [50, 82], [38, 70]], { closed: true })],
     hatch: [[[36, 14], [60, 14], [60, 28], [36, 28]], [[66, 70], [80, 76], [72, 86], [62, 82]]] })],
-  ['bl_key', '鑰匙', BL({ lines: [Ln(E(30, 36, 14, 14, 11), { closed: true }), Ln(E(30, 36, 4.5, 4.5, 8), { closed: true }), Ln([[42, 44], [82, 72]], { sharp: 1 }), Ln([[72, 65], [66, 74]], { sharp: 1 }), Ln([[80, 71], [74, 80]], { sharp: 1 })] })],
+  ['bl_key', '鑰匙', BL({ lines: [Ln(E(28, 34, 17, 17, 11), { closed: true }), Ln([[42, 44], [82, 72]], { sharp: 1 }), Ln([[72, 65], [66, 74]], { sharp: 1 }), Ln([[80, 71], [74, 80]], { sharp: 1 })] })],
   ['bl_lamp', '檯燈', BL({ lines: [Ln([[34, 14], [62, 14], [74, 42], [22, 42]], { closed: true, sharp: 1 }), Ln([[48, 42], [50, 60], [46, 80]]), Ln([[30, 84], [64, 84]])],
     hatch: [[[34, 14], [62, 14], [74, 42], [22, 42]]] })],
   ['bl_cactus', '仙人掌盆栽', BL({ lines: [Ln([[30, 58], [70, 58], [64, 88], [36, 88]], { closed: true, sharp: 1 }), Ln([[42, 58], [41, 26], [50, 14], [59, 26], [58, 58]]), Ln([[42, 44], [32, 42], [30, 30]]), Ln([[58, 38], [68, 36], [70, 26]])],
@@ -165,7 +177,7 @@ export const ART_V14 = [...WC, ...PT, ...B];
 const WC_LEAF = ['#A6B58A', '#7E9C6B'];
 function drawWatercolor(ctx, d, color, seed) {
   const r = rng(seed * 13 + 7), ga = ctx.globalAlpha, m = d.m, leafC = WC_LEAF[floor(r() * 2)];
-  const res = (c) => (c === 'M' ? color : c === 'L' ? leafC : c);
+  const res = (c) => satur(c === 'M' ? color : c === 'L' ? leafC : c), paperA = bgLum(ctx) < 0.35 ? 0.28 : 0.15;
   m.shapes.forEach((s, si) => {
     const c = res(s.c), deep = mix(c, '#4A5A48', 0.28);
     let P = wob(sample(s), U * (0.22 + r() * 0.18), noise1(seed * 31 + si * 7));
@@ -177,8 +189,8 @@ function drawWatercolor(ctx, d, color, seed) {
     const path = pathOf(P), [cx, cy] = cen(P);
     ctx.save();
     // 底：一層很淡的紙白（在照片上也透得出水彩色）
-    ctx.globalAlpha = ga * 0.15; ctx.fillStyle = '#FBF8F0'; ctx.fill(path);
-    ctx.globalAlpha = ga * (0.6 + r() * 0.1); ctx.fillStyle = c; ctx.fill(path);
+    ctx.globalAlpha = ga * paperA; ctx.fillStyle = '#FBF8F0'; ctx.fill(path);
+    ctx.globalAlpha = ga * (0.75 + r() * 0.1); ctx.fillStyle = c; ctx.fill(path);
     ctx.clip(path);
     // 內部不均：2–3 個低頻斑塊（明暗差 8–15%）
     const R = max(...P.map((p) => hypot(p[0] - cx, p[1] - cy)));
@@ -352,7 +364,7 @@ function cutPaper(pts, r) {
 }
 function marker(ctx, P, r, nz, ga) {
   // 每段 alpha 0.6–1.0；15% 長度乾筆斷白
-  const lw = U * (0.85 + r() * 0.3);
+  const lw = U * (0.7 + r() * 0.2);
   ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   let acc = 0;
   for (let i = 1; i < P.length; i++) {
@@ -396,7 +408,7 @@ function drawBlue(ctx, d, color, seed) {
   m.shapes.forEach((s) => {
     ctx.save(); ctx.clip(pathOf(sample(s))); ctx.strokeStyle = BLUE; ctx.lineWidth = U * 0.22; ctx.lineCap = 'round';
     const ca = cos(ang), sa = sin(ang);
-    for (let v = -80; v < 80; v += U * 0.75 * (0.9 + r() * 0.2)) {
+    for (let v = -80; v < 80; v += U * 1.4 * (0.92 + r() * 0.16)) {
       ctx.globalAlpha = ga * (0.65 + r() * 0.3); ctx.beginPath();
       ctx.moveTo(50 - ca * 80 - sa * v + (r() - 0.5), 50 - sa * 80 + ca * v); ctx.lineTo(50 + ca * 80 - sa * v, 50 + sa * 80 + ca * v + (r() - 0.5)); ctx.stroke();
     }
