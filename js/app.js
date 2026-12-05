@@ -920,10 +920,34 @@ $('#btnZoomIn').addEventListener('click', () => setZoom((state.zoom || 1) * 1.25
 $('#btnZoomOutBtn').addEventListener('click', () => setZoom((state.zoom || 1) / 1.25));
 $('#zoomOut').addEventListener('click', () => setZoom(1));
 $('#stage').addEventListener('wheel', (e) => {
-  if (!(e.ctrlKey || e.metaKey)) return; // Ctrl／⌘＋滾輪（觸控板捏合）縮放工作畫面
+  // v14 人機互動：畫布上滾輪一律縮放畫面（中心固定在正中間）；只有「正在調的照片／選中的貼圖」被滑到時才讓給它們（view 的 wheel 會 preventDefault）
+  if (e.defaultPrevented || state.dragging || $('#app').dataset.hasPhoto !== 'true') return;
+  if (e.target.closest('.zoom-bar, .pane, .window, dialog, button, input')) return;
   e.preventDefault();
-  setZoom((state.zoom || 1) * Math.exp(-e.deltaY * 0.0015));
+  // 觸控板雙指橫向捲動（沒按 Ctrl）＝放大後平移
+  if (!(e.ctrlKey || e.metaKey) && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { const vp = $('#viewport'); vp.scrollLeft += e.deltaX; return; }
+  const z0 = state.zoom || 1;
+  setZoom(z0 * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
+  if (!zoomTipShown && state.zoom > 1.01) { zoomTipShown = true; toast('放大了：拖照片外面的空白處可以移動，按「100%」回到原本大小'); }
 }, { passive: false });
+let zoomTipShown = false;
+// 放大後拖空白處（或沒在調整、沒點到東西的照片）＝移動畫面
+{
+  const vp = $('#viewport'); let pan = null;
+  const canPan = () => (state.zoom || 1) > 1.01 && (vp.scrollWidth > vp.clientWidth || vp.scrollHeight > vp.clientHeight);
+  $('#stage').addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !canPan() || e.target.closest('.zoom-bar, .pane, .window, dialog, button, input, #empty')) return;
+    if (e.target === view && (adjusting() || hitSticker(toCanvas(e)) || state.selected)) return;
+    pan = { id: e.pointerId, x: e.clientX, y: e.clientY, sl: vp.scrollLeft, st: vp.scrollTop };
+    $('#stage').dataset.panning = 'true';
+  }, true);
+  window.addEventListener('pointermove', (e) => {
+    if (!pan || e.pointerId !== pan.id) return;
+    vp.scrollLeft = pan.sl - (e.clientX - pan.x); vp.scrollTop = pan.st - (e.clientY - pan.y);
+  });
+  const end = () => { pan = null; delete $('#stage').dataset.panning; };
+  window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+}
 
 const pxPerCss = () => {
   const r = view.getBoundingClientRect();
@@ -1392,9 +1416,10 @@ view.addEventListener('pointerup', endPointer);
 view.addEventListener('pointercancel', endPointer);
 view.addEventListener('wheel', (e) => {
   if (e.ctrlKey || e.metaKey) return; // 交給工作畫面縮放
-  const sel = selectedSticker();
+  const sel0 = selectedSticker(), hit = sel0 && hitSticker(toCanvas(e));
+  const sel = hit && (hit.uid ?? hit) === sel0.uid ? sel0 : null; // 只有滑鼠在選中的貼圖上才調它
   if (!sel) {
-    const tgt = lastL && photoTargetAt(toCanvas(e));
+    const tgt = lastL && adjusting() && photoTargetAt(toCanvas(e));
     if (!tgt) return;
     e.preventDefault();
     if (tgt.cell != null && tgt.cell !== state.cropCell) { state.cropCell = tgt.cell; syncCropUI(); }

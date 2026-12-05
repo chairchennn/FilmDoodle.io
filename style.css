@@ -2187,3 +2187,6 @@ details.cute-group summary { color: var(--ink-2); }
 @keyframes bootOut { to { opacity: 0; visibility: hidden; } }
 @keyframes bootIn { to { visibility: visible; } }
 @media (prefers-reduced-motion: reduce) { .boot svg { animation: none; } }
+
+.app[data-zoomed="true"] .stage { cursor: grab; }
+.stage[data-panning="true"], .stage[data-panning="true"] * { cursor: grabbing !important; }
